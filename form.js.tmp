@@ -1,0 +1,2 @@
+(window.MQ_BUILD = window.MQ_BUILD || {}).form = '2026-11-24a';
+/* The evaluation form: criteria cards, rubric, result, comments, autosave to the spreadsheet. */
