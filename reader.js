@@ -1,4 +1,4 @@
-(window.MQ_BUILD = window.MQ_BUILD || {}).reader = '2026-11-27b';
+(window.MQ_BUILD = window.MQ_BUILD || {}).reader = '2026-11-27c';
 /* The reader: the thesis fills the window. The rubric slides in from the right (temporary), the marks and comments from the left. */
 (function () {
 'use strict';
@@ -113,15 +113,16 @@ async function downloadFile(kind, from) {
 function fillMaq() {
   var el = $('#maqbar'); if (!el || !OPEN) return;
   var r = OPEN.r, h = '';
+  var refresh = '<button type="button" class="btn ghost" data-maq="refresh" title="Load what is saved in the sheet right now"><span aria-hidden="true">↻</span> تحديث <span class="en">Refresh</span></button>';
   if (!r.pdf && !r.word) {
-    el.innerHTML = '<p class="maq-none"><b>لا يوجد ملف للمقالة بعد</b> <span class="en">No file for this maqala in the Drive folder yet. You can still enter marks.</span></p>';
+    el.innerHTML = '<p class="maq-none"><b>لا يوجد ملف للمقالة بعد</b> <span class="en">No file for this maqala in the Drive folder yet. You can still enter marks.</span></p><div class="maq-b">' + refresh + '</div>';
     el.hidden = false; return;
   }
   h = '<p class="maq-t">المقالة <span class="en">The maqala</span></p><div class="maq-b">';
   if (layout === 'form' && r.pdf) h += '<button type="button" class="btn gold" data-maq="read"><span aria-hidden="true">📖</span> قراءة المقالة <span class="en">Read PDF</span></button>';
   if (r.pdf) h += '<button type="button" class="btn ghost" data-dl="pdf"><span aria-hidden="true">⬇</span> PDF <span class="en">' + fmtSize(r.pdf.size) + '</span></button>';
   if (r.word) h += '<button type="button" class="btn ghost" data-dl="word"><span aria-hidden="true">⬇</span> Word <span class="en">' + fmtSize(r.word.size) + '</span></button>';
-  el.innerHTML = h + '</div>'; el.hidden = false;
+  el.innerHTML = h + refresh + '</div>'; el.hidden = false;
 }
 function askDownload() {
   if (!OPEN) return;
@@ -464,6 +465,7 @@ var api = MQ.reader = {
     $('#maqbar').addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
       if (b.getAttribute('data-maq') === 'read') setLayout('pdf', true);
+      else if (b.getAttribute('data-maq') === 'refresh') MQ.form.refreshNow();
       else if (b.getAttribute('data-dl')) downloadFile(b.getAttribute('data-dl'), b);
     });
   },

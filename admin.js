@@ -1,4 +1,4 @@
-(window.MQ_BUILD = window.MQ_BUILD || {}).admin = '2026-11-27b';
+(window.MQ_BUILD = window.MQ_BUILD || {}).admin = '2026-11-27c';
 /* Dissertations office dashboard: progress, analysis, years, evaluator assignment, files and checks, settings. */
 (function () {
 'use strict';

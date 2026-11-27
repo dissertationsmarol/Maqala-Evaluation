@@ -1,4 +1,4 @@
-(window.MQ_BUILD = window.MQ_BUILD || {}).form = '2026-11-27b';
+(window.MQ_BUILD = window.MQ_BUILD || {}).form = '2026-11-27c';
 /* The evaluation form: criteria cards, rubric, result, comments, autosave to the spreadsheet. */
 (function () {
 'use strict';
@@ -134,9 +134,6 @@ function renderCard(c, d) {
 }
 
 /* ================= building the views (once) ================= */
-function gsWrap(id, ar, en) {
-  return '<details class="fold gswrap" open><summary><span>≡ ' + ar + '</span><span class="en">' + en + '</span></summary><div class="gs" id="' + id + '"></div></details>';
-}
 /* One page, top to bottom: the maqala bar, the topic, each part (header, its criteria, its comment box), the overall comment, the result and Submit. */
 function buildScore() {
   var h = '<div class="card maqbar" id="maqbar" hidden></div>';
@@ -145,14 +142,13 @@ function buildScore() {
     h += '<div class="sec-h s-' + s.id + '"><div><h2>' + s.ar + '</h2><p class="en">' + s.en + '</p></div><div class="sec-sub"><b id="st-' + s.id + '">0</b>/' + SECMAX[s.id] + '</div></div>';
     CRIT.filter(function (c) { return c.sec === s.id; }).forEach(function (c) { h += cardHTML(c); });
     h += '<div class="card seccm inlinecm s-' + s.id + '"><label for="sc-' + s.id + '">تعليقات ' + s.ar + '<span class="en">Your comments on ' + s.en + '</span></label>' +
-      CMHTML.replace(/__ID__/g, 'sc-' + s.id).replace('__ATTR__', 'data-sec="' + s.id + '"').replace('rows="4"', 'rows="6"') +
-      gsWrap('gs-' + s.id, 'درجاتي بالكلمات', 'My grades in words · helps you write the comment') + '</div>';
+      CMHTML.replace(/__ID__/g, 'sc-' + s.id).replace('__ATTR__', 'data-sec="' + s.id + '"').replace('rows="4"', 'rows="6"') + '</div>';
   });
   $('#fv-score').innerHTML = h;
 }
 function buildComments() {
   var h = '<div class="card"><h3 class="h3">كل التعليقات في مكان واحد</h3><p class="en">All your section comments, exactly as written, so you can write your own summary below</p><div id="collated" class="collate empty" style="margin-top:10px"></div><button type="button" class="btn ghost wide" id="btn-insert">أضفها إلى تعليقي العام <span class="en">Add them to the overall comment</span></button></div>';
-  h += '<div class="card seccm"><label for="f-comment">تعليقات عامة<span class="en">Overall comment</span></label>' + CMHTML.replace(/__ID__/g, 'f-comment').replace('__ATTR__', '').replace('rows="4"', 'rows="6"') + gsWrap('gs-all', 'المجموع بالكلمات', 'The total in words') + '</div>';
+  h += '<div class="card seccm"><label for="f-comment">التعليق الشامل النهائي<span class="en">Final comprehensive comment</span></label>' + CMHTML.replace(/__ID__/g, 'f-comment').replace('__ATTR__', '').replace('rows="4"', 'rows="6"') + '</div>';
   $('#fv-comments').innerHTML = h;
 }
 function renderRubric() {
@@ -181,15 +177,20 @@ function renderRubric() {
 }
 function buildResult() {
   $('#fv-result').innerHTML =
-    '<div class="card"><div class="res-head"><div><h2 id="r-name" dir="auto"></h2><p id="r-tk" class="tkrow" hidden></p><p id="r-topic" dir="auto" class="rtopic"></p><p class="en" id="r-meta"></p></div>' +
+    '<div class="card natija"><div class="res-head"><div><h2 id="r-name" dir="auto"></h2><p id="r-tk" class="tkrow" hidden></p><p id="r-topic" dir="auto" class="rtopic"></p><p class="en" id="r-meta"></p></div>' +
     '<div class="bigtot"><b id="r-total">0</b><small>/100</small></div></div>' +
-    '<table class="rt" style="margin-top:10px"><tbody id="r-body"></tbody></table><p class="missing" id="r-missing"></p></div>' +
-    '<div class="card"><h3 class="h3">التعليقات <span class="en">Comments</span></h3><div id="r-comments" class="collate" style="margin-top:8px"></div></div>' +
+    '<h3 class="h3" style="margin-top:12px">النتيجة <span class="en">Result · check your marks, then write the final comment below</span></h3>' +
+    '<table class="rt" style="margin-top:6px"><tbody id="r-body"></tbody></table><p class="missing" id="r-missing"></p></div>';
+  $('#fv-final').innerHTML =
     '<div class="card submitbox"><p id="r-status" class="statusline"></p>' +
     '<button type="button" class="btn gold wide" id="btn-submit">إرسال التقييم النهائي <span class="en">Submit final evaluation</span></button>' +
     '<p class="hint">Everything is saved automatically as you work. Submitting tells the dissertations office that you have finished. You can still change marks until the deadline.</p>' +
     '<button type="button" class="btn ghost wide" id="btn-copy">نسخ الملخص <span class="en">Copy summary</span></button>' +
-    '<textarea id="copybox" hidden rows="8" readonly></textarea></div>';
+    '<textarea id="copybox" hidden rows="8" readonly></textarea></div>' +
+    '<div class="card toolsbox"><h3 class="h3">تحديث أو إعادة البدء <span class="en">Refresh or start again</span></h3>' +
+    '<div class="toolrow"><button type="button" class="btn ghost" id="btn-refresh"><span aria-hidden="true">↻</span> تحديث <span class="en">Refresh entries</span></button>' +
+    '<button type="button" class="btn danger" id="btn-reset"><span aria-hidden="true">⟲</span> إعادة ضبط الدرجات <span class="en">Reset all my marks</span></button></div>' +
+    '<p class="hint"><b>Refresh</b> loads what is saved in the sheet right now (for example if you also worked on another device). <b>Reset</b> clears every mark, sub-criterion, comment and the topic you entered for this student, so you can start again. It asks you first.</p></div>';
 }
 
 /* ================= rendering ================= */
@@ -198,7 +199,6 @@ function renderScore(d) {
   CRIT.forEach(function (c) { renderCard(c, d); });
   SECTIONS.forEach(function (s) { $('#st-' + s.id).textContent = secTotal(d, s.id); setVal($('#sc-' + s.id), secComment(d, s.id)); });
   setVal($('#f-comment'), d.comment || '');
-  renderSummary(d);
   var ch = collatedHTML(d, false), cb = $('#collated');
   cb.classList.toggle('empty', !ch);
   cb.innerHTML = ch || 'Nothing yet. Comments you write under each of the three parts appear here.';
@@ -240,95 +240,12 @@ function renderResult() {
   h += '<tr class="trow"><th colspan="2">المجموع <span class="en">Total</span></th><td class="rm">' + total(d) + '<small>/100</small></td></tr>';
   $('#r-body').innerHTML = h;
   $('#r-missing').textContent = miss.length ? 'Not marked yet: criteria ' + miss.join(', ') + '.' : 'All 10 criteria are marked.';
-  var rc = collatedHTML(d, true), rb = $('#r-comments');
-  rb.classList.toggle('empty', !rc); rb.innerHTML = rc || 'No comments written.';
   var st = $('#r-status');
   if (F.status === 'complete') st.innerHTML = '<b class="ok">✓ Submitted</b>' + (F.submittedAt ? ' · ' + esc(F.submittedAt) : '') + (F.receipt && F.receipt.sent ? '<br><span class="ok">✓ Receipt e-mailed to the Idara office</span>' : F.receipt && F.receipt.reason === 'error' ? '<br><span class="bad">The receipt e-mail could not be sent. The office can send it again.</span>' : '');
   else st.innerHTML = miss.length ? '<b>In progress</b> · ' + (10 - miss.length) + ' of 10 criteria marked' : '<b>Ready to submit</b> · all 10 criteria marked';
   $('#btn-submit').textContent = '';
   $('#btn-submit').innerHTML = (F.status === 'complete' ? 'تم الإرسال · أعد الإرسال بعد التعديل <span class="en">Submitted · resubmit after changes</span>' : 'إرسال التقييم النهائي <span class="en">Submit final evaluation</span>');
   $('#btn-submit').disabled = !!F.locked;
-}
-/* ================= your grades in words (comments tab) =================
-   Above each comment box: the grade the evaluator chose, in words, and what the rubric itself says for that grade, so the
-   comment can be written from it. Nothing is generated: it is the rubric wording and the marks, arranged. */
-var sumKey = '', sumOpen = {};
-function sentences(t) { return String(t || '').split('.').map(function (x) { return x.trim(); }).filter(Boolean); }
-function verdictOf(avg) { return LEVELS[Math.min(5, Math.max(1, Math.round(avg))) - 1]; }
-function numBtn(c) { return '<button type="button" class="gs-n" data-act="godot" data-cid="' + c.id + '" title="Go to criterion ' + c.n + '" aria-label="Go to criterion ' + c.n + '">' + c.n + '</button>'; }
-function secFacts(d, s) {
-  var out = { s: s, marked: [], missing: [], sum: 0 };
-  CRIT.filter(function (c) { return c.sec === s.id; }).forEach(function (c) {
-    var m = mk(d, c.id);
-    if (m == null) { out.missing.push(c); return; }
-    var lv = levelOf(c, m); out.marked.push({ c: c, m: m, lv: lv }); out.sum += lv;
-  });
-  out.total = secTotal(d, s.id); out.max = SECMAX[s.id];
-  out.verdict = out.marked.length ? verdictOf(out.sum / out.marked.length) : null;
-  return out;
-}
-function overviewText(d, s) {
-  var f = secFacts(d, s), t = s.ar + ' (' + f.total + '/' + f.max + ')' + (f.verdict ? ' — غالبًا ' + f.verdict.ar : '');
-  f.marked.forEach(function (x) { t += '\n• ' + x.c.ar + ': ' + LEVELS[x.lv - 1].ar + ' (' + x.m + '/' + x.c.max + ')'; });
-  return t;
-}
-function wordingText(c, d) {
-  var m = mk(d, c.id); if (m == null) return '';
-  var lv = levelOf(c, m); return '• ' + c.ar + ' (' + LEVELS[lv - 1].ar + '): ' + sentences(c.lv[lv - 1]).join('. ') + '.';
-}
-function sectionSummaryHTML(d, s) {
-  var f = secFacts(d, s);
-  if (!f.marked.length) return '<p class="gs-line">لم تُقيَّم معايير هذا القسم بعد. <span class="en">Nothing marked in this part yet. Your grades in words will appear here.</span></p>';
-  var h = '<p class="gs-v"><span class="gs-t" dir="ltr">' + f.total + '/' + f.max + '</span> غالبًا <b class="l' + f.verdict.n + '">' + f.verdict.ar + '</b> <span class="en">Mostly ' + f.verdict.en + ' · ' + f.marked.length + ' of ' + (f.marked.length + f.missing.length) + ' criteria marked</span></p>';
-  var strong = f.marked.filter(function (x) { return x.lv <= 2; }).map(function (x) { return numBtn(x.c); }).join('');
-  var weak = f.marked.filter(function (x) { return x.lv >= 4; }).map(function (x) { return numBtn(x.c); }).join('');
-  if (strong) h += '<p class="gs-line">الأقوى <span class="en">Strongest (A or B)</span> ' + strong + '</p>';
-  if (weak) h += '<p class="gs-line">يحتاج إلى عناية <span class="en">Needs attention (D)</span> ' + weak + '</p>';
-  if (f.missing.length) h += '<p class="gs-line">لم يُقيَّم بعد <span class="en">Not marked yet</span> ' + f.missing.map(numBtn).join('') + '</p>';
-  var rows = CRIT.filter(function (c) { return c.sec === s.id; }).map(function (c) {
-    var m = mk(d, c.id);
-    if (m == null) return '<div class="gs-row">' + numBtn(c) + '<div class="gs-b"><p class="gs-title" dir="auto">' + esc(c.ar) + '</p><p class="gs-g none">لم يُقيَّم بعد · Not marked yet</p></div></div>';
-    var lv = levelOf(c, m), L = LEVELS[lv - 1], pts = sentences(c.lv[lv - 1]);
-    var key = 'c-' + c.id;
-    return '<div class="gs-row">' + numBtn(c) + '<div class="gs-b"><p class="gs-title" dir="auto">' + esc(c.ar) + '</p>' +
-      '<p class="gs-g l' + lv + '"><b>' + L.ar + '</b> <span class="en">' + L.en + ' (' + L.letter + ') · ' + m + ' out of ' + c.max + '</span></p>' +
-      '<details data-sk="' + key + '"' + (sumOpen[key] ? ' open' : '') + '><summary>ماذا يقول المعيار لهذا المستوى <span class="en">What the rubric says for this grade</span></summary><ul>' +
-      pts.map(function (p) { return '<li dir="auto">' + esc(p) + '.</li>'; }).join('') + '</ul>' +
-      '<div class="gs-act"><button type="button" class="btn ghost sm" data-act="addword" data-cid="' + c.id + '"' + (F.locked ? ' disabled' : '') + '>＋ أضفه إلى تعليقات ' + s.ar + ' <span class="en">Add to my comment</span></button></div></details></div></div>';
-  }).join('');
-  var fk = 'sec-' + s.id;
-  h += '<details class="gs-fold" data-sk="' + fk + '"' + (sumOpen[fk] ? ' open' : '') + '><summary>كل معيار بالكلمات <span class="en">Each criterion in words · ' + f.marked.length + '</span></summary>' + rows + '</details>';
-  h += '<div class="gs-act"><button type="button" class="btn ghost sm" data-act="addover" data-sec="' + s.id + '"' + (F.locked ? ' disabled' : '') + '>＋ أضف النظرة العامة إلى تعليقاتي <span class="en">Add this overview to my comment</span></button></div>';
-  return h;
-}
-function overallSummaryHTML(d) {
-  var facts = SECTIONS.map(function (s) { return secFacts(d, s); }), n = 0, sum = 0, by = [0, 0, 0, 0, 0, 0];
-  facts.forEach(function (f) { f.marked.forEach(function (x) { n++; sum += x.lv; by[x.lv]++; }); });
-  if (!n) return '';
-  var V = verdictOf(sum / n), pct = function (f) { return f.total / f.max; };
-  var h = '<p class="gs-v"><span class="gs-t" dir="ltr">' + total(d) + '/100</span> غالبًا <b class="l' + V.n + '">' + V.ar + '</b> <span class="en">Overall: mostly ' + V.en + ' · ' + n + ' of 10 criteria marked</span></p>';
-  h += '<p class="gs-line" dir="ltr">' + LEVELS.map(function (L, i) { return by[i + 1] ? '<span class="gs-c l' + (i + 1) + '">' + L.en + ' × ' + by[i + 1] + '</span>' : ''; }).join(' ') + '</p>';
-  var done = facts.filter(function (f) { return f.missing.length === 0; });
-  if (done.length > 1) {
-    var hi = done.slice().sort(function (a, b) { return pct(b) - pct(a); }), lo = hi[hi.length - 1];
-    if (pct(hi[0]) !== pct(lo)) h += '<p class="gs-line">الأقوى <span class="en">Strongest part</span> <b>' + hi[0].s.ar + '</b> · الأضعف <span class="en">Weakest part</span> <b>' + lo.s.ar + '</b></p>';
-  }
-  h += '<div class="gs-act"><button type="button" class="btn ghost sm" data-act="addall"' + (F.locked ? ' disabled' : '') + '>＋ أضف المجموع إلى تعليقي العام <span class="en">Add the total to my overall comment</span></button></div>';
-  return h;
-}
-function renderSummary(d) {
-  var key = JSON.stringify([d.marks, F.locked]);
-  if (key === sumKey) return;
-  sumKey = key;
-  SECTIONS.forEach(function (s) { var el = $('#gs-' + s.id); if (el) { el.innerHTML = sectionSummaryHTML(d, s); } });
-  var all = $('#gs-all'); if (all) { var ah = overallSummaryHTML(d); all.innerHTML = ah; var aw = all.closest('details'); if (aw) aw.hidden = !ah; }
-}
-function addToComment(field, text) {
-  if (!text) return;
-  var cur = field === 'comment' ? (F.D.comment || '') : secComment(F.D, field), v = cur + (cur.trim() ? '\n' : '') + text;
-  var el = $(field === 'comment' ? '#f-comment' : '#sc-' + field); if (el) el.value = v;
-  edit(field === 'comment' ? { comment: v } : { sec: o1(field, v) });
-  if (!F.locked) MQ.toast('Added to your comment — edit it as you like');
 }
 /** Ten numbered dots in the header: the grade colour once a criterion is marked, a tap jumps to that criterion. */
 function buildDots() {
@@ -364,7 +281,7 @@ function renderHeader() {
 }
 function applyLock() {
   $('#reader').classList.toggle('locked', !!F.locked);
-  $$('#fv-score input, #fv-score textarea, #fv-score button[data-act=mark], #fv-score button[data-act=sub], #fv-score .mics button, #fv-comments textarea, #fv-comments .mics button, #fv-comments button[data-act=addword], #fv-comments button[data-act=addover], #fv-comments button[data-act=addall], #btn-submit').forEach(function (el) { el.disabled = !!F.locked; });
+  $$('#fv-score input, #fv-score textarea, #fv-score button[data-act=mark], #fv-score button[data-act=sub], #fv-score .mics button, #fv-comments textarea, #fv-comments .mics button, #btn-submit, #btn-reset').forEach(function (el) { el.disabled = !!F.locked; });
   $('#btn-insert').disabled = !!F.locked || !collatedHTML(F.D, false);
   $('#lockbanner').hidden = !F.locked;
   $('#lockbanner').textContent = F.lockReason === 'closed' ? 'أُغلقت هذه السنة · This year has been closed. Marks are locked.' : 'انتهى الموعد · The deadline has passed. Marks are locked.';
@@ -451,8 +368,10 @@ async function refresh(force) {
   var f = F, rev = f.rev;
   if (!force && (f.inflight || Object.keys(f.pending).length)) return;
   f.refreshing = true;
+  var done = false;
   try {
     var r = await MQ.api('evaluation', { studentIts: f.student.its, evaluatorIts: f.evaluator.its });
+    done = true;
     if (F !== f) return;
     MQ.skew = r.serverNow - Date.now();
     f.deadline = r.deadline; f.locked = !!r.locked && !MQ.session.user.isAdmin; f.lockReason = r.lockReason || '';
@@ -464,6 +383,46 @@ async function refresh(force) {
       renderAll();
     } else applyLock();
   } catch (e) { /* offline: try again next time */ } finally { f.refreshing = false; }
+  return done;
+}
+/** The Refresh button: save what is typed, then show what the sheet holds right now. */
+async function refreshNow() {
+  if (!F) return;
+  var f = F, btns = $$('#btn-refresh, #maqbar [data-maq=refresh]'), keep = btns.map(function (b) { return b.innerHTML; });
+  btns.forEach(function (b) { b.disabled = true; b.innerHTML = '↻ …'; });
+  try {
+    for (var i = 0; i < 30 && f.refreshing; i++) await new Promise(function (r) { setTimeout(r, 100); });
+    try { await flush(); } catch (e) { if (e.code !== 'locked') { MQ.toast('Your latest changes have not reached the sheet yet, so nothing was refreshed. Check the connection and try again.', 'bad'); return; } }
+    var ok = await refresh(true);
+    if (F !== f) return;
+    if (ok) MQ.toast('Refreshed. This is what is saved in the sheet right now.');
+    else MQ.toast('Could not reach the sheet just now. Nothing was changed on screen.', 'bad');
+  } finally {
+    btns.forEach(function (b, i) { b.disabled = false; b.innerHTML = keep[i]; });
+  }
+}
+/** The Reset button: remove this evaluator's whole entry for the student, after asking. */
+async function resetAll() {
+  var f = F; if (!f) return;
+  if (f.locked) { MQ.toast(f.lockReason === 'closed' ? 'This year has been closed. Marks are locked.' : 'The deadline has passed. Marks are locked.', 'bad'); return; }
+  var who = f.student.name || ('ITS ' + f.student.its);
+  var ok = await MQ.confirm('Reset ALL your marks, sub-criteria, comments and topic for ' + who + '? Everything you entered for this student is cleared and cannot be brought back from here.' +
+    (f.status === 'complete' ? ' You had already submitted: it goes back to not started, and the Idara office is told that the earlier receipt no longer applies.' : ''), 'Yes, reset everything', true);
+  if (!ok || F !== f) return;
+  clearTimeout(f.timer); f.pending = {}; f.rev++;
+  var p = f.chain.then(function () { return MQ.api('resetEvaluation', { studentIts: f.student.its, evaluatorIts: f.evaluator.its }); });
+  f.chain = p.catch(function () {});
+  try {
+    var r = await p;
+    if (F !== f) return;
+    f.D = normData(r.data); f.status = 'not_started'; f.savedAt = ''; f.submittedAt = ''; f.receipt = null; f.lastErr = null; f.retry = 0; preview = {};
+    persistPending();
+    renderAll(); api.setTab('score');
+    MQ.toast('All your marks for ' + who + ' were cleared. You can start again.' + (r.notice && r.notice.sent ? ' The Idara office has been told.' : ''));
+  } catch (e) {
+    if (e.code === 'locked') { f.locked = true; f.lockReason = /closed/.test(e.message || '') ? 'closed' : 'deadline'; if (F === f) applyLock(); }
+    MQ.toast(e.message, 'bad');
+  }
 }
 
 /* ================= dictation (the browser's own speech recognition) ================= */
@@ -519,13 +478,6 @@ function onClick(e) {
     var act = b.getAttribute('data-act');
     if (act === 'gocm') { if (callbacks.openComments) callbacks.openComments(b.getAttribute('data-sec')); return; }
     if (act === 'godot') { gotoCriterion(b.getAttribute('data-cid')); return; }
-    if (act === 'addword') { var wc = CR[b.getAttribute('data-cid')]; if (wc) addToComment(wc.sec, wordingText(wc, F.D)); return; }
-    if (act === 'addover') { var so = SECTIONS.filter(function (x) { return x.id === b.getAttribute('data-sec'); })[0]; if (so) addToComment(so.id, overviewText(F.D, so)); return; }
-    if (act === 'addall') {
-      var lines = ['المجموع: ' + total(F.D) + '/100'];
-      SECTIONS.forEach(function (s) { var f = secFacts(F.D, s); if (f.marked.length) lines.push(s.ar + ': ' + f.total + '/' + f.max + ' — غالبًا ' + f.verdict.ar); });
-      addToComment('comment', lines.join('\n')); return;
-    }
     var card = b.closest('.crit'), cid = card && card.getAttribute('data-cid'), d = F.D;
     if (act === 'lvl') { preview[cid] = +b.getAttribute('data-l'); renderCard(CR[cid], d); }
     else if (act === 'mark') {
@@ -539,8 +491,6 @@ function onClick(e) {
     return;
   }
   var id = e.target.id;
-  if (id === 'btn-result' || e.target.closest('#btn-result')) { api.setTab('result'); return; }
-  if (e.target.closest('#btn-back')) { api.setTab('score'); return; }
   if (e.target.closest('#btn-insert')) {
     var t = collatedText(F.D); if (!t) return;
     var cur = F.D.comment || '', v2 = cur + (cur.trim() ? '\n\n' : '') + t;
@@ -554,6 +504,8 @@ function onClick(e) {
     });
     return;
   }
+  if (e.target.closest('#btn-refresh')) { refreshNow(); return; }
+  if (e.target.closest('#btn-reset')) { resetAll(); return; }
   if (e.target.closest('#btn-submit')) { submit(); }
 }
 function onInput(e) {
@@ -593,7 +545,6 @@ var api = MQ.form = {
     buildScore(); buildDots(); buildComments(); buildResult(); renderRubric(); renderMics();
     var root = $('#reader');
     root.addEventListener('click', onClick);
-    root.addEventListener('toggle', function (e) { var t = e.target; if (t && t.getAttribute && t.getAttribute('data-sk')) sumOpen[t.getAttribute('data-sk')] = t.open; }, true);
     root.addEventListener('input', onInput);
     window.addEventListener('beforeunload', function (e) { if (F && (F.inflight || Object.keys(F.pending).length)) { e.preventDefault(); e.returnValue = ''; } });
     function bg() { if (F && Object.keys(F.pending).length) flush({ keepalive: true }).catch(function () {}); }
@@ -616,7 +567,7 @@ var api = MQ.form = {
       deadline: r.deadline, locked: !!r.locked && !MQ.session.user.isAdmin, lockReason: r.lockReason || '', pending: {}, inflight: false, lastErr: null, timer: null, retry: 0,
       chain: Promise.resolve(), rev: 0, refreshing: false
     };
-    preview = {}; sumKey = ''; sumOpen = {};
+    preview = {};
     // changes typed on this device that never reached the server (closed tab, lost connection)
     var raw = MQ.lsGet(pkey());
     if (raw) {
@@ -638,6 +589,7 @@ var api = MQ.form = {
     F = null;
   },
   flushNow: function () { return F ? flush() : Promise.resolve(); },
+  refreshNow: refreshNow,
   state: function () { return F; },
   busy: function () {
     var a = document.activeElement;

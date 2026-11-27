@@ -517,26 +517,6 @@ input[type=checkbox],input[type=radio]{width:auto}
   .chip{height:42px}
 }
 /* ---------- your grades in words (comments tab) ---------- */
-.gs{margin:10px 0 12px;border:1.5px dashed var(--line);border-radius:12px;padding:10px 12px;background:var(--soft)}
-.gs[hidden]{display:none}
-.gs-v{margin:0 0 6px;font-size:18px;line-height:1.6}
-.gs-v b{color:var(--lc)}
-.gs-t{display:inline-block;font-weight:700;font-size:20px;padding:0 10px;margin-inline-end:8px;border-radius:8px;background:var(--card);border:1.5px solid var(--line);font-variant-numeric:tabular-nums}
-.gs-line{margin:6px 0;font-size:16px;color:var(--muted);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.gs-c{font-size:14px;font-weight:700;padding:2px 10px;border-radius:999px;color:var(--on-lc);background:var(--lc)}
-.gs-n{min-width:32px;height:32px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);font-weight:700;font-size:15px;padding:0 6px;color:var(--ink);touch-action:manipulation}
-.gs-fold,.gs details{margin-top:6px}
-.gs summary{cursor:pointer;font-weight:700;min-height:42px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.gs-b summary{font-size:15.5px;min-height:38px;font-weight:700}
-.gs-b summary .en{font-size:13.5px}
-.gs-row{display:grid;grid-template-columns:36px 1fr;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
-.gs-title{margin:0 0 2px;font-weight:700;font-size:16px;line-height:1.5}
-.gs-g{margin:2px 0;font-size:17px}
-.gs-g b{color:var(--lc)}
-.gs-g.none{color:var(--muted)}
-.gs ul{margin:6px 0 4px;padding-inline-start:22px;font-size:16px;line-height:1.75}
-.gs-act{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
-.gs-act .btn{min-height:42px;font-size:15px;height:auto;padding:6px 12px;text-align:center}
 @media (prefers-reduced-motion:reduce){.panel,#pdfarea,.rbar,.spin,.crit.flash{transition:none;animation:none}}
 
 /* ---------- colour-coded sections (the three parts of the rubric) ----------
@@ -602,6 +582,11 @@ input[type=checkbox],input[type=radio]{width:auto}
 .maq-b .btn .en{font-size:14px;opacity:.85}
 .maq-none{margin:0;color:var(--muted)}
 /* the comment helper under each box */
-.gswrap{margin-top:10px}
-.gswrap>summary{font-size:16px;min-height:42px}
 @media (max-width:640px){.maqbar{padding:10px 12px}.maq-b{margin-inline-start:0;width:100%}.maq-b .btn{flex:1 1 130px}.sec-h.s-m h2,.sec-h.s-c h2,.sec-h.s-f h2{font-size:27px}}
+
+/* refresh / reset */
+.toolsbox{margin-top:12px}
+.toolrow{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 4px}
+.toolrow .btn{flex:1 1 200px;min-height:50px;flex-direction:row;gap:8px}
+.toolrow .btn .en{font-size:14px;opacity:.9}
+.maq-b .btn[data-maq=refresh]{flex:0 0 auto}
