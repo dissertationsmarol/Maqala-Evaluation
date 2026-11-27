@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2026-11-19d">
+<link rel="stylesheet" href="style.css?v=2026-11-27b">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
@@ -71,6 +71,7 @@
       <input id="pgno" type="number" min="1" inputmode="numeric" aria-label="Page number"><span id="pgtot"></span>
     </div>
     <span id="rdl" class="dlchip"></span>
+    <button type="button" class="btn ghost" id="rget" hidden aria-label="Download the maqala" title="Download the PDF or the Word file"><span aria-hidden="true">⬇</span><span class="dlt"> Download</span></button>
     <button type="button" class="btn ghost" id="rfull" hidden title="Use the whole screen">⛶ Full screen</button>
     <button type="button" class="btn ghost" id="rlayout">Form only</button>
   </div>
@@ -96,9 +97,7 @@
       <div class="phead">
         <div class="ptabs" role="tablist">
           <button type="button" role="tab" data-tab="rubric" id="tab-rubric" aria-selected="false">المعايير</button>
-          <button type="button" role="tab" data-tab="score" aria-selected="true">التقييم</button>
-          <button type="button" role="tab" data-tab="comments" id="tab-comments" aria-selected="false">التعليقات</button>
-          <button type="button" role="tab" data-tab="result" aria-selected="false">النتيجة</button>
+          <button type="button" role="tab" data-tab="score" aria-selected="true">إدخال الدرجات · Marks entry</button>
         </div>
         <button type="button" class="pin" id="pinL" aria-pressed="false" title="Keep the marks open while you read"><span aria-hidden="true">📌</span> <span class="pt">تثبيت · Keep open</span></button>
         <button type="button" class="ib" id="closeL" title="Close" aria-label="Close">✕</button>
@@ -112,8 +111,8 @@
       <div id="lockbanner" class="banner bad" hidden>انتهى الموعد · The deadline has passed. Marks are locked.</div>
       <div class="pbody" id="pbodyL">
         <div class="fview" id="fv-score"></div>
-        <div class="fview" id="fv-comments" hidden></div>
-        <div class="fview" id="fv-result" hidden></div>
+        <div class="fview" id="fv-comments"></div>
+        <div class="fview" id="fv-result"></div>
       </div>
     </aside>
   </div>
@@ -123,11 +122,11 @@
 <div id="toast" dir="auto" hidden role="status" aria-live="polite"></div>
 
 <script src="config.js"></script>
-<script src="rubric.js?v=2026-11-19d"></script>
-<script src="core.js?v=2026-11-19d"></script>
-<script src="form.js?v=2026-11-19d"></script>
-<script src="reader.js?v=2026-11-19d"></script>
-<script src="admin.js?v=2026-11-19d"></script>
-<script src="app.js?v=2026-11-19d"></script>
+<script src="rubric.js?v=2026-11-27b"></script>
+<script src="core.js?v=2026-11-27b"></script>
+<script src="form.js?v=2026-11-27b"></script>
+<script src="reader.js?v=2026-11-27b"></script>
+<script src="admin.js?v=2026-11-27b"></script>
+<script src="app.js?v=2026-11-27b"></script>
 </body>
 </html>

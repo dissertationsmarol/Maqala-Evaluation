@@ -1,11 +1,14 @@
-(window.MQ_BUILD = window.MQ_BUILD || {}).admin = '2026-11-19d';
+(window.MQ_BUILD = window.MQ_BUILD || {}).admin = '2026-11-27b';
 /* Dissertations office dashboard: progress, analysis, years, evaluator assignment, files and checks, settings. */
 (function () {
 'use strict';
 var MQ = window.MQ, $ = MQ.$, $$ = MQ.$$, esc = MQ.esc, SLOTS = MQ.SLOTS, slotName = MQ.slotName;
 var D = null, V = null, loadedAt = 0, sub = 'progress', derived = null, filter = { q: '', st: 'all' };
 var yearSel = MQ.lsGet('mq.admyear') || '';                 // '' = the current year, '*' = every year, otherwise one year
-var asg = { q: '', st: 'all', same: false, limit: 50, sel: {} };
+var asg = { q: '', tq: '', st: 'all', same: false, limit: 50, sel: {} };
+/** Lower case, no Arabic diacritics, one form of alef / ya / ta marbuta: so a name is found however it was typed. */
+function norm(t) { return String(t || '').toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim(); }
+function teacherMatches(t, q) { q = norm(q); return !q || norm((t.name || '') + ' ' + t.its + ' ' + (t.email || '')).indexOf(q) >= 0; }
 var SUBS = [['progress', 'Progress'], ['analysis', 'Analysis'], ['years', 'Years'], ['assign', 'Assign'], ['files', 'Files & checks'], ['settings', 'Settings']];
 var BY_YEAR = { progress: 1, analysis: 1, assign: 1 };      // the tabs the year picker applies to
 
@@ -87,7 +90,7 @@ function pendingEvaluators() {
 function renderProgress() {
   var c = derived.counts, total = derived.list.length, dl = D.settings.deadline;
   var me = MQ.session.user.teacher, mine = me ? D.students.filter(function (s) { return s.ev.indexOf(me.its) >= 0; }).length : 0;
-  var h = (mine ? '<div class="card mebanner"><p>You are also an evaluator: <b>' + mine + '</b> student' + (mine === 1 ? ' is' : 's are') + ' assigned to you.</p><a class="btn gold" href="#/mine">Open my evaluations</a></div>' : '') + '<div class="tiles">' +
+  var h = (D.settings.idaraEmail === '' ? '<div class="card warnbar"><p><b>No receipts are being sent.</b> Marks entry receipts go to the Idara e-mail, and none is set yet. <a href="#/admin/settings">Add it under Settings</a>.</p></div>' : '') + (mine ? '<div class="card mebanner"><p>You are also an evaluator: <b>' + mine + '</b> student' + (mine === 1 ? ' is' : 's are') + ' assigned to you.</p><a class="btn gold" href="#/mine">Open my evaluations</a></div>' : '') + '<div class="tiles">' +
     tile('Students', V.students.length, derived.fully + ' fully evaluated') +
     tile('Evaluations assigned', total, D.teachers.filter(function (t) { return pendingCountOf(t.its, true); }).length + ' evaluators') +
     tile('Complete', c.complete, pct(c.complete, total) + '%', 'good') +
@@ -220,7 +223,7 @@ function renderAnalysis() {
 function renderFiles() {
   var f = D.files, h = '';
   var errs = D.checks.filter(function (c) { return c.level === 'error'; }), warns = D.checks.filter(function (c) { return c.level === 'warn'; });
-  h += '<div class="tiles">' + tile('Files in the folder', f.total) + tile('Students with a PDF', D.students.filter(function (s) { return s.pdf; }).length, 'of ' + D.students.length) + tile('Errors', errs.length, '', errs.length ? 'bad' : 'good') + tile('Warnings', warns.length, '', warns.length ? 'warn' : 'good') + '</div>';
+  h += '<div class="tiles">' + tile('Files in the folder', f.total) + tile('Students with a PDF', D.students.filter(function (s) { return s.pdf; }).length, 'of ' + D.students.length) + (f.words ? tile('Students with a Word copy', D.students.filter(function (s) { return s.word; }).length, f.words + ' Word file' + (f.words === 1 ? '' : 's') + ' found') : '') + tile('Errors', errs.length, '', errs.length ? 'bad' : 'good') + tile('Warnings', warns.length, '', warns.length ? 'warn' : 'good') + '</div>';
   h += '<div class="card"><div class="rowh"><h3 class="h3">Checks on the spreadsheet</h3><button type="button" class="btn ghost" data-a="refresh-files">Re-read the Drive folder</button></div>';
   if (!D.checks.length) h += '<p class="ok">✓ Everything checks out.</p>';
   else h += '<ul class="checks">' + errs.concat(warns).map(function (c) { return '<li class="' + c.level + '"><b>' + (c.level === 'error' ? 'Fix' : 'Note') + '</b> <span class="en">' + esc(c.where) + '</span><span>' + esc(c.msg) + '</span></li>'; }).join('') + '</ul>';
@@ -307,7 +310,7 @@ function tLoad() {
 }
 function teacherOptions(cur, st, load, same) {
   var taken = st ? st.ev.filter(function (e) { return e && e !== cur; }) : [];
-  var list = D.teachers.filter(function (t) { return t.active || t.its === cur; });
+  var list = D.teachers.filter(function (t) { return (t.active || t.its === cur) && (t.its === cur || teacherMatches(t, asg.tq)); });
   if (same && st && st.gender) list = list.filter(function (t) { return !t.gender || t.gender === st.gender || t.its === cur; });
   list = list.slice().sort(function (a, b) { return (a.name || '').localeCompare(b.name || ''); });
   var h = '<option value="">' + (st ? '— none —' : '— clear the slot —') + '</option>';
@@ -334,14 +337,20 @@ function renderAssign() {
     '<input type="search" id="asq" placeholder="Search students" title="Search by name, ITS, TRNO or takhassus" value="' + esc(asg.q) + '" aria-label="Search students">' +
     '<select id="asf" aria-label="Filter"><option value="all">All students</option><option value="none">No evaluator yet</option><option value="few">Fewer than two evaluators</option><option value="two">Two or more</option></select>' +
     (hasG ? '<label class="chk"><input type="checkbox" id="asg"' + (asg.same ? ' checked' : '') + '> Same gender only</label>' : '') + '</div></div>' +
+    '<div class="tsearch"><input type="search" id="astq" placeholder="Find an evaluator by name" title="Type part of an evaluator\'s name or ITS. Every evaluator list below then shows only the matching names." value="' + esc(asg.tq) + '" aria-label="Find an evaluator by name"><span class="note" id="astq-n"></span></div>' +
     '<p class="note">Choose from the teachers tab. Every choice is saved to the students tab at once. The number after each name is how many students that evaluator already has' + (y ? ' in ' + esc(y) : '') + '. Tick students to give them the same evaluator in one go.</p>' +
     '<div class="bulk" id="asbulk"></div><div id="asrows"></div></div>';
   $('#adm-body').innerHTML = h;
   $('#asf').value = asg.st;
   renderBulk(); renderAsgRows();
 }
+function tqNote() {
+  var el = $('#astq-n'); if (!el) return;
+  var n = D.teachers.filter(function (t) { return t.active && teacherMatches(t, asg.tq); }).length;
+  el.textContent = asg.tq.trim() ? (n ? n + ' evaluator' + (n === 1 ? '' : 's') + ' match' + (n === 1 ? 'es' : '') + ' “' + asg.tq.trim() + '”.' : 'No evaluator has that name.') : '';
+}
 function renderBulk() {
-  var n = Object.keys(asg.sel).length, load = tLoad();
+  var n = Object.keys(asg.sel).length, load = tLoad(); tqNote();
   $('#asbulk').innerHTML = '<span><b>' + n + '</b> selected</span>' +
     '<label>Slot<select id="bk-slot">' + SLOTS.map(function (n) { return '<option value="' + n + '">' + slotName(n) + '</option>'; }).join('') + '</select></label>' +
     '<label class="grow">Evaluator<select id="bk-ev">' + teacherOptions(null, null, load, false) + '</select></label>' +
@@ -414,6 +423,7 @@ function renderSettings() {
     '<p class="note">Untick it if that account should only be an evaluator. List the real administrators above first, and remove that account\'s own address from the list. It takes effect only while another administrator exists, so you cannot lock yourself out.</p>' +
     '<h3 class="h3 sp">Portal address</h3><p class="note">The GitHub Pages address, used for the link in reminder emails.</p><input type="url" id="s-portal" dir="ltr" value="' + esc(s.portalUrl || '') + '" placeholder="https://yourname.github.io/maqala/">' +
     '<h3 class="h3 sp">Send emails as</h3>' + (s.mailFrom === undefined ? '<p class="banner bad" id="s-oldscript">Your Google script is an older version. It does not know this box and sends every email from the account that deployed it. Paste the new <b>Code.gs</b> and <b>appsscript.json</b> into Apps Script, run <i>Test Drive access</i> once and press Allow, then <b>Deploy > Manage deployments > pencil > New version > Deploy</b>.</p>' : '') + '<p class="note">Optional. Reminders normally leave from <span class="en">' + esc(s.owner || '') + '</span>, the account that deployed the portal. To send them from another address, such as the dissertations mailbox, type it here. That address must first be added as a verified <i>Send mail as</i> address in the Gmail of <span class="en">' + esc(s.owner || '') + '</span> (see SETUP.md). If Gmail refuses it, mail is sent from the deploying account with this address as Reply-To. Use <b>Send me a test email</b> below to check.</p><input type="email" id="s-mailfrom" dir="ltr" value="' + esc(s.mailFrom || '') + '" placeholder="dissertations.marol@jameasaifiyah.edu">' +
+    '<h3 class="h3 sp">Idara email: marks entry receipts</h3>' + (s.idaraEmail === undefined ? '<p class="banner bad" id="s-oldscript2">Your Google script is an older version and cannot send receipts. Paste the new <b>Code.gs</b>, then <b>Deploy > Manage deployments > pencil > New version > Deploy</b>.</p>' : '') + '<p class="note">Each time an evaluator presses <b>Submit final evaluation</b>, a receipt with the full record (every criterion and mark, the sub-criteria, all comments, the section totals and the total out of 100) is e-mailed to this address. One address, or several separated by commas. Leave it blank to send no receipts. A re-submission is sent again and marked <i>updated</i>.</p><input type="text" id="s-idara" dir="ltr" value="' + esc(s.idaraEmail || '') + '" placeholder="idara@jameasaifiyah.edu" aria-label="Idara email address">' +
     '<h3 class="h3 sp">Reminder email</h3><p class="note">Reminders use the Jamea Saifiyah email layout. For the campus picture at the top, upload it to the same GitHub repository (for example as <i>email-banner.jpg</i>) and paste its web address here. Leave it blank for a plain navy banner. Save first, then send yourself a test.</p><input type="url" id="s-banner" dir="ltr" value="' + esc(s.emailBannerUrl || '') + '" placeholder="https://yourname.github.io/maqala/email-banner.jpg"><div class="acts" style="margin-top:10px"><button type="button" class="btn ghost" id="s-test">Send me a test email</button></div>' +
     '<h3 class="h3 sp">Older single Drive folder</h3><p class="note">Only needed if all your PDFs are in one folder. For one folder per year use the <a href="#/admin/years">Years</a> page. Paste the folder ID (the last part of its address) or the whole address.</p><input type="text" id="s-folder" dir="ltr" value="' + esc(s.driveFolder || '') + '" placeholder="1AbCdEfGh…">' +
     '<h3 class="h3 sp">Disagreement limit</h3><p class="note">Flag a student when two evaluators’ totals differ by at least this many marks.</p><input type="number" id="s-th" min="1" max="100" value="' + esc(s.threshold) + '" style="max-width:120px">' +
@@ -434,7 +444,7 @@ function renderSettings() {
   };
   $('#setform').onsubmit = async function (e) {
     e.preventDefault();
-    var body = { adminEmails: $('#s-admins').value, portalUrl: $('#s-portal').value.trim(), mailFrom: $('#s-mailfrom').value.trim(), emailBannerUrl: $('#s-banner').value.trim(), driveFolder: $('#s-folder').value.trim(), threshold: $('#s-th').value };
+    var body = { adminEmails: $('#s-admins').value, portalUrl: $('#s-portal').value.trim(), mailFrom: $('#s-mailfrom').value.trim(), idaraEmail: $('#s-idara').value.trim(), emailBannerUrl: $('#s-banner').value.trim(), driveFolder: $('#s-folder').value.trim(), threshold: $('#s-th').value };
     body.ownerIsAdmin = $('#s-ownadm').checked;
     if (s.ownerIsAdmin && !body.ownerIsAdmin && MQ.session.user.email === s.owner) {
       if (!(await MQ.confirm(s.owner + ' will stop being an administrator once you save (unless it is listed above or has role = admin). It will then only see My evaluations. Continue?', 'Continue', true))) return;
@@ -461,14 +471,18 @@ async function openReport(its) {
     renderReport(r);
   } catch (e) { b.innerHTML = '<p class="bad">' + esc(e.message) + '</p><div class="mact"><button class="btn ghost" data-close-modal>Close</button></div>'; }
 }
+function slotOpts(cur, q) {
+  var tBy = derived.tBy;
+  return '<option value="">— none —</option>' + D.teachers.filter(function (t) { return (t.active || t.its === cur) && (t.its === cur || teacherMatches(t, q)); }).map(function (t) { return '<option value="' + esc(t.its) + '"' + (t.its === cur ? ' selected' : '') + '>' + esc(t.name) + ' · ' + esc(t.its) + esc(tInfo(t)) + '</option>'; }).join('') + (cur && !tBy[cur] ? '<option value="' + esc(cur) + '" selected>' + esc(cur) + ' (not in teachers tab)</option>' : '');
+}
 function renderReport(r) {
   var s = r.student, tBy = derived.tBy;
   var h = '<div class="rep"><div class="rowh"><div><h2 dir="auto">' + esc(s.name) + '</h2><p class="en">ITS ' + esc(s.its) + ' · TRNO ' + esc(s.trno || '–') + (s.year ? ' · year ' + esc(s.year) : '') + (s.gender ? ' · ' + (s.gender === 'F' ? 'female' : 'male') : '') + (s.age ? ' · ' + esc(s.age) + ' years' : '') + (s.mobile ? ' · ' + esc(s.mobile) : '') + (r.pdf ? ' · ' + esc(r.pdf) : ' · no PDF found') + '</p>' + (s.takhassus ? '<p class="tkrow">' + MQ.tkChip(s.takhassus) + '</p>' : '') + '</div><button type="button" class="btn ghost" data-close-modal>Close</button></div>';
   if (s.topic) h += '<p dir="auto" class="rtopic">' + esc(s.topic) + '</p>';
-  h += '<h3 class="h3 sp">Evaluators</h3><p class="note">Change who evaluates this student. The change is written to the students tab.</p><div class="slots">';
+  h += '<h3 class="h3 sp">Evaluators</h3><p class="note">Change who evaluates this student. The change is written to the students tab.</p><div class="tsearch"><input type="search" id="rep-tq" placeholder="Find an evaluator by name" aria-label="Find an evaluator by name"></div><div class="slots">';
   SLOTS.forEach(function (slot) {
     var cur = s.ev[slot - 1] || '';
-    h += '<label>' + slotName(slot) + '<select data-slot="' + slot + '" data-its="' + esc(s.its) + '"><option value="">— none —</option>' + D.teachers.filter(function (t) { return t.active || t.its === cur; }).map(function (t) { return '<option value="' + esc(t.its) + '"' + (t.its === cur ? ' selected' : '') + '>' + esc(t.name) + ' · ' + esc(t.its) + esc(tInfo(t)) + '</option>'; }).join('') + (cur && !tBy[cur] ? '<option value="' + esc(cur) + '" selected>' + esc(cur) + ' (not in teachers tab)</option>' : '') + '</select></label>';
+    h += '<label>' + slotName(slot) + '<select data-slot="' + slot + '" data-its="' + esc(s.its) + '" data-cur="' + esc(cur) + '">' + slotOpts(cur, '') + '</select></label>';
   });
   h += '</div>';
   var evs = r.evaluations;
@@ -494,9 +508,14 @@ function renderReport(r) {
         (parts.length ? parts.map(function (p) { return '<h5>' + p[0] + '</h5><p class="cmt" dir="auto">' + esc(p[1]) + '</p>'; }).join('') : '<p class="note">No comments written.</p>') + '</div>';
     });
   }
+  var sent = evs.filter(function (e) { return e.status === 'complete'; });
+  if (sent.length) h += '<h3 class="h3 sp">Marks entry receipt</h3><p class="note">' + (D.settings.idaraEmail ? 'Receipts go to <span class="en">' + esc(D.settings.idaraEmail) + '</span> when an evaluator submits. Send one again, for example if it did not arrive.' : 'No Idara e-mail is set yet (Settings), so no receipts are sent.') + '</p><div class="acts">' +
+    sent.map(function (e) { return '<button type="button" class="btn ghost" data-a="resend-receipt" data-its="' + esc(s.its) + '" data-ev="' + esc(e.evaluatorIts) + '"' + (D.settings.idaraEmail ? '' : ' disabled') + '>✉ ' + esc(e.name || e.evaluatorIts) + '</button>'; }).join('') + '</div>';
   h += '<h3 class="h3 sp">Open the PDF</h3><p class="note">Opens the thesis with the evaluator’s form so you can read, or mark on their behalf.</p><div class="acts">' +
     assigned.map(function (its) { return '<a class="btn ghost" href="#/eval/' + esc(s.its) + '/' + esc(its) + '" data-close-modal>' + esc(tBy[its] ? tBy[its].name : its) + '</a>'; }).join('') + (assigned.length ? '' : '<span class="note">No evaluator is assigned.</span>') + '</div></div>';
   var body = $('#modal .mbody'); body.innerHTML = h;
+  $$('[data-a=resend-receipt]', body).forEach(function (b) { b.onclick = function () { resendReceipt(b); }; });
+  var rq = $('#rep-tq', body); if (rq) rq.oninput = function () { $$('select[data-slot]', body).forEach(function (sel) { sel.innerHTML = slotOpts(sel.getAttribute('data-cur'), rq.value); }); };
   $$('select[data-slot]', body).forEach(function (sel) {
     sel.onchange = async function () {
       try {
@@ -506,6 +525,13 @@ function renderReport(r) {
       } catch (e) { MQ.toast(e.message, 'bad'); openReport(sel.getAttribute('data-its')); }
     };
   });
+}
+
+async function resendReceipt(b) {
+  b.disabled = true;
+  try { var r = await MQ.api('resendReceipt', { studentIts: b.getAttribute('data-its'), evaluatorIts: b.getAttribute('data-ev') }); MQ.toast('Receipt sent to the Idara e-mail (' + r.to + ' address' + (r.to === 1 ? '' : 'es') + ').'); }
+  catch (e) { MQ.toast(e.message, 'bad'); }
+  b.disabled = false;
 }
 
 /* ---------- notify + CSV ---------- */
@@ -570,6 +596,7 @@ function mount() {
   $('#admin').addEventListener('input', function (e) {
     if (e.target.id === 'stq') { filter.q = e.target.value; renderStudents(); }
     else if (e.target.id === 'asq') { asg.q = e.target.value; asg.limit = 50; renderBulk(); renderAsgRows(); }
+    else if (e.target.id === 'astq') { asg.tq = e.target.value; renderBulk(); renderAsgRows(); var one = D.teachers.filter(function (t) { return t.active && teacherMatches(t, asg.tq); }); if (asg.tq.trim() && one.length === 1 && $('#bk-ev')) $('#bk-ev').value = one[0].its; }
   });
   $('#admin').addEventListener('change', function (e) {
     var t = e.target;

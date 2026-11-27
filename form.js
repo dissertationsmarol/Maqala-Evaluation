@@ -1,4 +1,4 @@
-(window.MQ_BUILD = window.MQ_BUILD || {}).form = '2026-11-19d';
+(window.MQ_BUILD = window.MQ_BUILD || {}).form = '2026-11-27b';
 /* The evaluation form: criteria cards, rubric, result, comments, autosave to the spreadsheet. */
 (function () {
 'use strict';
@@ -87,12 +87,12 @@ function cardHTML(c) {
       sc[i].map(function (m) { return '<button type="button" class="chip" data-act="mark" data-m="' + m + '" data-l="' + L.n + '" aria-pressed="false">' + m + '</button>'; }).join('') + '</div></div>';
   }).join('');
   var subs = c.subs.map(function (s, i) { return '<div class="sub"><p>' + esc(s.t) + '</p><div class="sc">' + subControls(c, s, i) + '</div></div>'; }).join('');
-  return '<article class="card crit" id="card-' + c.id + '" data-cid="' + c.id + '">' +
+  return '<article class="card crit s-' + c.sec + '" id="card-' + c.id + '" data-cid="' + c.id + '">' +
     '<header class="crit-h"><span class="num">' + c.n + '</span><div class="ttl"><h3>' + esc(c.ar) + '</h3><p class="en">' + esc(c.en) + '</p></div><div class="got"><b class="none">–</b><small>/' + c.max + '</small></div></header>' +
-    '<div class="grid" role="group" aria-label="Grade">' + cols + '</div>' +
+    '<div class="cbody"><div class="cmain"><div class="grid" role="group" aria-label="Grade">' + cols + '</div>' +
     '<div class="desc"></div>' +
     '<details class="fold"><summary><span>كل المستويات</span><span class="en">Compare all grades</span></summary>' + LEVELS.map(function (L) { return levelBlock(c, L); }).join('') + '</details>' +
-    '<details class="fold subs"><summary><span>المعايير الفرعية</span><span class="en">Sub-criteria · ' + c.subs.length + '</span><span class="tally"></span></summary>' + subs + '</details>' +
+    '</div><aside class="csubs"><details class="fold subs" open><summary><span>المعايير الفرعية</span><span class="en">Sub-criteria · ' + c.subs.length + '</span><span class="opt">اختياري · Optional</span><span class="tally"></span></summary>' + subs + '</details></aside></div>' +
     '</article>';
 }
 function subStats(c, d) {
@@ -134,23 +134,25 @@ function renderCard(c, d) {
 }
 
 /* ================= building the views (once) ================= */
+function gsWrap(id, ar, en) {
+  return '<details class="fold gswrap" open><summary><span>≡ ' + ar + '</span><span class="en">' + en + '</span></summary><div class="gs" id="' + id + '"></div></details>';
+}
+/* One page, top to bottom: the maqala bar, the topic, each part (header, its criteria, its comment box), the overall comment, the result and Submit. */
 function buildScore() {
-  var h = '<div class="card topic"><p class="tkrow" id="s-tk" hidden></p><label for="f-topic">موضوع المقالة<span class="en">Topic of the maqala</span></label><textarea id="f-topic" dir="auto" rows="2"></textarea><p class="hint">Taken from the sheet when it is there. Add or correct it here.</p></div>';
+  var h = '<div class="card maqbar" id="maqbar" hidden></div>';
+  h += '<div class="card topic"><p class="tkrow" id="s-tk" hidden></p><label for="f-topic">موضوع المقالة<span class="en">Topic of the maqala</span></label><textarea id="f-topic" dir="auto" rows="2"></textarea><p class="hint">Taken from the sheet when it is there. Add or correct it here.</p></div>';
   SECTIONS.forEach(function (s) {
-    h += '<div class="sec-h"><div><h2>' + s.ar + '</h2><p class="en">' + s.en + '</p></div><div class="sec-sub"><b id="st-' + s.id + '">0</b>/' + SECMAX[s.id] + '</div></div>';
+    h += '<div class="sec-h s-' + s.id + '"><div><h2>' + s.ar + '</h2><p class="en">' + s.en + '</p></div><div class="sec-sub"><b id="st-' + s.id + '">0</b>/' + SECMAX[s.id] + '</div></div>';
     CRIT.filter(function (c) { return c.sec === s.id; }).forEach(function (c) { h += cardHTML(c); });
-    h += '<button type="button" class="btn ghost gocm" data-act="gocm" data-sec="' + s.id + '">✎ تعليقات ' + s.ar + ' <span class="en">Write comments on ' + s.en + '</span></button>';
+    h += '<div class="card seccm inlinecm s-' + s.id + '"><label for="sc-' + s.id + '">تعليقات ' + s.ar + '<span class="en">Your comments on ' + s.en + '</span></label>' +
+      CMHTML.replace(/__ID__/g, 'sc-' + s.id).replace('__ATTR__', 'data-sec="' + s.id + '"').replace('rows="4"', 'rows="6"') +
+      gsWrap('gs-' + s.id, 'درجاتي بالكلمات', 'My grades in words · helps you write the comment') + '</div>';
   });
-  h += '<button type="button" class="btn gold wide" id="btn-result">النتيجة <span class="en">See result</span></button>';
   $('#fv-score').innerHTML = h;
 }
 function buildComments() {
-  var h = '<p class="hint pad">التعليقات بحسب الأقسام الكبرى، ثم تعليق عام في النهاية.<br><span class="en">Comments by main part, then one overall comment at the end.</span></p>';
-  SECTIONS.forEach(function (s) {
-    h += '<div class="card seccm"><label for="sc-' + s.id + '">تعليقات ' + s.ar + '<span class="en">Comments on ' + s.en + '</span></label><div class="gs" id="gs-' + s.id + '"></div>' + CMHTML.replace(/__ID__/g, 'sc-' + s.id).replace('__ATTR__', 'data-sec="' + s.id + '"') + '</div>';
-  });
-  h += '<div class="card"><h3 class="h3">كل التعليقات في مكان واحد</h3><p class="en">All your section comments, exactly as written, so you can write your own summary below</p><div id="collated" class="collate empty" style="margin-top:10px"></div><button type="button" class="btn ghost wide" id="btn-insert">أضفها إلى تعليقي العام <span class="en">Add them to the overall comment</span></button></div>';
-  h += '<div class="card seccm"><label for="f-comment">تعليقات عامة<span class="en">Overall comment</span></label><div class="gs" id="gs-all"></div>' + CMHTML.replace(/__ID__/g, 'f-comment').replace('__ATTR__', '') + '</div>';
+  var h = '<div class="card"><h3 class="h3">كل التعليقات في مكان واحد</h3><p class="en">All your section comments, exactly as written, so you can write your own summary below</p><div id="collated" class="collate empty" style="margin-top:10px"></div><button type="button" class="btn ghost wide" id="btn-insert">أضفها إلى تعليقي العام <span class="en">Add them to the overall comment</span></button></div>';
+  h += '<div class="card seccm"><label for="f-comment">تعليقات عامة<span class="en">Overall comment</span></label>' + CMHTML.replace(/__ID__/g, 'f-comment').replace('__ATTR__', '').replace('rows="4"', 'rows="6"') + gsWrap('gs-all', 'المجموع بالكلمات', 'The total in words') + '</div>';
   $('#fv-comments').innerHTML = h;
 }
 function renderRubric() {
@@ -167,11 +169,11 @@ function renderRubric() {
   LEVELS.forEach(function (L) { h += '<button type="button" class="l' + L.n + '" data-f="' + L.n + '" aria-pressed="' + (rubricFilter === L.n) + '"><span class="dotc"></span>' + L.letter + ' · ' + L.ar + '</button>'; });
   h += '</div>';
   SECTIONS.forEach(function (s) {
-    h += '<div class="sec-h"><div><h2>' + s.ar + '</h2><p class="en">' + s.en + '</p></div><div class="sec-sub"><b>' + SECMAX[s.id] + '</b> marks</div></div>';
+    h += '<div class="sec-h s-' + s.id + '"><div><h2>' + s.ar + '</h2><p class="en">' + s.en + '</p></div><div class="sec-sub"><b>' + SECMAX[s.id] + '</b> marks</div></div>';
     CRIT.filter(function (c) { return c.sec === s.id; }).forEach(function (c) {
-      h += '<article class="card rb"><header><span class="num">' + c.n + '</span><div class="ttl"><h3>' + esc(c.ar) + '</h3><p class="en">' + esc(c.en) + '</p></div><span class="mx">/' + c.max + '</span></header>';
+      h += '<article class="card rb s-' + s.id + '"><header><span class="num">' + c.n + '</span><div class="ttl"><h3>' + esc(c.ar) + '</h3><p class="en">' + esc(c.en) + '</p></div><span class="mx">/' + c.max + '</span></header>';
       LEVELS.forEach(function (L) { if (!rubricFilter || rubricFilter === L.n) h += levelBlock(c, L); });
-      h += '<details class="fold"><summary><span>المعايير الفرعية</span><span class="en">Sub-criteria · ' + c.subs.length + '</span></summary><ul class="sublist">' +
+      h += '<details class="fold"><summary><span>المعايير الفرعية</span><span class="en">Sub-criteria · ' + c.subs.length + '</span><span class="opt">اختياري · Optional</span></summary><ul class="sublist">' +
         c.subs.map(function (x) { var kind = x.k === 'yn' ? 'Yes / No' : x.k === 'q' ? 'A–D · quote share' : 'A–D'; return '<li><span class="kind">' + kind + '</span><span>' + esc(x.t) + '</span></li>'; }).join('') + '</ul></details></article>';
     });
   });
@@ -187,7 +189,6 @@ function buildResult() {
     '<button type="button" class="btn gold wide" id="btn-submit">إرسال التقييم النهائي <span class="en">Submit final evaluation</span></button>' +
     '<p class="hint">Everything is saved automatically as you work. Submitting tells the dissertations office that you have finished. You can still change marks until the deadline.</p>' +
     '<button type="button" class="btn ghost wide" id="btn-copy">نسخ الملخص <span class="en">Copy summary</span></button>' +
-    '<button type="button" class="btn ghost wide" id="btn-back">← رجوع إلى التقييم <span class="en">Back to marking</span></button>' +
     '<textarea id="copybox" hidden rows="8" readonly></textarea></div>';
 }
 
@@ -229,7 +230,7 @@ function renderResult() {
   $('#r-total').textContent = total(d);
   var h = '', miss = [];
   SECTIONS.forEach(function (s) {
-    h += '<tr class="srow"><th colspan="2">' + s.ar + ' <span class="en">' + s.en + '</span></th><td class="rm">' + secTotal(d, s.id) + '<small>/' + SECMAX[s.id] + '</small></td></tr>';
+    h += '<tr class="srow s-' + s.id + '"><th colspan="2">' + s.ar + ' <span class="en">' + s.en + '</span></th><td class="rm">' + secTotal(d, s.id) + '<small>/' + SECMAX[s.id] + '</small></td></tr>';
     CRIT.filter(function (c) { return c.sec === s.id; }).forEach(function (c) {
       var m = mk(d, c.id), lv = m == null ? 0 : levelOf(c, m);
       if (m == null) miss.push(c.n);
@@ -242,7 +243,7 @@ function renderResult() {
   var rc = collatedHTML(d, true), rb = $('#r-comments');
   rb.classList.toggle('empty', !rc); rb.innerHTML = rc || 'No comments written.';
   var st = $('#r-status');
-  if (F.status === 'complete') st.innerHTML = '<b class="ok">✓ Submitted</b>' + (F.submittedAt ? ' · ' + esc(F.submittedAt) : '');
+  if (F.status === 'complete') st.innerHTML = '<b class="ok">✓ Submitted</b>' + (F.submittedAt ? ' · ' + esc(F.submittedAt) : '') + (F.receipt && F.receipt.sent ? '<br><span class="ok">✓ Receipt e-mailed to the Idara office</span>' : F.receipt && F.receipt.reason === 'error' ? '<br><span class="bad">The receipt e-mail could not be sent. The office can send it again.</span>' : '');
   else st.innerHTML = miss.length ? '<b>In progress</b> · ' + (10 - miss.length) + ' of 10 criteria marked' : '<b>Ready to submit</b> · all 10 criteria marked';
   $('#btn-submit').textContent = '';
   $('#btn-submit').innerHTML = (F.status === 'complete' ? 'تم الإرسال · أعد الإرسال بعد التعديل <span class="en">Submitted · resubmit after changes</span>' : 'إرسال التقييم النهائي <span class="en">Submit final evaluation</span>');
@@ -320,7 +321,7 @@ function renderSummary(d) {
   if (key === sumKey) return;
   sumKey = key;
   SECTIONS.forEach(function (s) { var el = $('#gs-' + s.id); if (el) { el.innerHTML = sectionSummaryHTML(d, s); } });
-  var all = $('#gs-all'); if (all) { var ah = overallSummaryHTML(d); all.innerHTML = ah; all.hidden = !ah; }
+  var all = $('#gs-all'); if (all) { var ah = overallSummaryHTML(d); all.innerHTML = ah; var aw = all.closest('details'); if (aw) aw.hidden = !ah; }
 }
 function addToComment(field, text) {
   if (!text) return;
@@ -349,7 +350,8 @@ function gotoCriterion(cid) {
   var el = $('#card-' + cid); if (!el) return;
   var box = $('#pbodyL'), top = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - 6;
   var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  try { box.scrollTo({ top: top, behavior: calm ? 'auto' : 'smooth' }); } catch (e) { box.scrollTop = top; }
+  var far = Math.abs(top - box.scrollTop) > 2200;   // the page is long now: a very long glide is slower than a jump
+  try { box.scrollTo({ top: top, behavior: calm || far ? 'auto' : 'smooth' }); } catch (e) { box.scrollTop = top; }
   el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
 }
 function renderHeader() {
@@ -362,7 +364,7 @@ function renderHeader() {
 }
 function applyLock() {
   $('#reader').classList.toggle('locked', !!F.locked);
-  $$('#fv-score input, #fv-score textarea, #fv-score button[data-act=mark], #fv-score button[data-act=sub], #fv-comments textarea, #fv-comments .mics button, #fv-comments button[data-act=addword], #fv-comments button[data-act=addover], #fv-comments button[data-act=addall], #btn-submit').forEach(function (el) { el.disabled = !!F.locked; });
+  $$('#fv-score input, #fv-score textarea, #fv-score button[data-act=mark], #fv-score button[data-act=sub], #fv-score .mics button, #fv-comments textarea, #fv-comments .mics button, #fv-comments button[data-act=addword], #fv-comments button[data-act=addover], #fv-comments button[data-act=addall], #btn-submit').forEach(function (el) { el.disabled = !!F.locked; });
   $('#btn-insert').disabled = !!F.locked || !collatedHTML(F.D, false);
   $('#lockbanner').hidden = !F.locked;
   $('#lockbanner').textContent = F.lockReason === 'closed' ? 'أُغلقت هذه السنة · This year has been closed. Marks are locked.' : 'انتهى الموعد · The deadline has passed. Marks are locked.';
@@ -370,7 +372,7 @@ function applyLock() {
 function renderAll() {
   if (!F) return;
   renderHeader(); renderScore(F.D);
-  if (tab === 'result') renderResult();
+  renderResult();
   applyLock(); setSync();
 }
 
@@ -407,7 +409,7 @@ async function doFlush(f, opt) {
     if (F === f) {
       persistPending();
       if (Object.keys(f.pending).length) f.timer = setTimeout(function () { flush().catch(function () {}); }, 300);
-      if (tab === 'result') renderResult();
+      renderResult();
     }
     return r;
   } catch (e) {
@@ -571,8 +573,13 @@ async function submit() {
   var ok = await MQ.confirm('Submit your final evaluation for ' + (F.student.name || F.student.its) + '? You can still change it until the deadline.', 'Submit', false);
   if (!ok) return;
   try {
-    await flush({ submit: true });
-    renderResult(); MQ.toast('Submitted. Thank you.');
+    var res = await flush({ submit: true }), rc = res && res.receipt;
+    F.receipt = rc || null;
+    renderResult();
+    if (rc && rc.sent) MQ.toast('Submitted. A receipt with all your marks and comments has been e-mailed to the Idara office. Thank you.');
+    else if (rc && rc.reason === 'error') MQ.toast('Submitted and saved. The receipt e-mail to the Idara office could not be sent just now. The dissertations office can send it again.', 'bad');
+    else if (rc && rc.reason === 'no_address' && MQ.session.user.isAdmin) MQ.toast('Submitted. No Idara e-mail is set yet, so no receipt was sent (Settings).', 'bad');
+    else MQ.toast('Submitted. Thank you.');
   } catch (e) { MQ.toast(e.message, 'bad'); }
 }
 
@@ -623,7 +630,6 @@ var api = MQ.form = {
       } catch (e) { MQ.lsDel(pkey()); }
     }
     renderAll();
-    if (tab === 'result') renderResult();
     return r;
   },
   unload: async function () {
@@ -637,15 +643,23 @@ var api = MQ.form = {
     var a = document.activeElement;
     return dictOn || !!(a && /^(TEXTAREA|INPUT)$/.test(a.tagName) && a.closest('.panel'));
   },
+  /** 'rubric' or 'score'. 'score' is the whole entry page. 'comments' and 'result' are kept as names for the two lower parts of that same page: they scroll to them. */
   setTab: function (t) {
-    tab = t;
-    $$('#panelL .fview').forEach(function (v) { v.hidden = v.id !== 'fv-' + t; });
-    $$('#panelL .ptabs button').forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-tab') === t ? 'true' : 'false'); });
-    if (t === 'result' && F) renderResult();
-    var body = $('#pbodyL'); if (body) body.scrollTop = 0;
+    var ent = t !== 'rubric';
+    tab = ent ? 'score' : 'rubric';
+    $$('#panelL .fview').forEach(function (v) { v.hidden = v.id === 'fv-rubric' ? ent : !ent; });
+    $$('#panelL .ptabs button').forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-tab') === tab ? 'true' : 'false'); });
+    if (ent && F) renderResult();
+    var body = $('#pbodyL'); if (!body) return;
+    var el = (t === 'comments' || t === 'result') ? $('#fv-' + t) : null;
+    body.scrollTop = el ? Math.max(0, el.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop - 6) : 0;
   },
   currentTab: function () { return tab; },
-  focusComment: function (sec) { var el = $('#sc-' + sec); if (el) { el.focus(); } },
+  focusComment: function (sec) {
+    var el = $('#sc-' + sec); if (!el) return;
+    var body = $('#pbodyL'); if (body) body.scrollTop = Math.max(0, el.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop - 90);
+    try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
+  },
   total: function () { return F ? total(F.D) : 0; },
   stopDictation: stopDict,
   renderMics: renderMics,

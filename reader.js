@@ -1,4 +1,4 @@
-(window.MQ_BUILD = window.MQ_BUILD || {}).reader = '2026-11-19d';
+(window.MQ_BUILD = window.MQ_BUILD || {}).reader = '2026-11-27b';
 /* The reader: the thesis fills the window. The rubric slides in from the right (temporary), the marks and comments from the left. */
 (function () {
 'use strict';
@@ -61,9 +61,9 @@ function b64ToBytes(b64) {
   return out;
 }
 /** Downloads the PDF in 3 MB pieces through the web app, three at a time. */
-async function fetchPdf(studentIts, evIts, info, token, onProgress) {
-  var key = info.name + '|' + info.size;
-  var hit = await cacheGet(key);
+async function fetchPdf(studentIts, evIts, info, token, onProgress, kind) {
+  var key = info.name + '|' + info.size, word = kind === 'word';
+  var hit = word ? null : await cacheGet(key);
   if (hit && hit.byteLength === info.size) { onProgress(info.chunks, info.chunks); return new Uint8Array(hit); }
   var out = new Uint8Array(info.size), done = 0, next = 0, failed = null;
   async function worker() {
@@ -71,7 +71,7 @@ async function fetchPdf(studentIts, evIts, info, token, onProgress) {
       var i = next++;
       for (var attempt = 0; ; attempt++) {
         try {
-          var r = await MQ.api('pdfChunk', { studentIts: studentIts, evaluatorIts: evIts || undefined, index: i });
+          var r = await MQ.api('pdfChunk', { studentIts: studentIts, evaluatorIts: evIts || undefined, index: i, kind: word ? 'word' : undefined });
           var bytes = b64ToBytes(r.b64);
           if (token !== myOpen) return;
           out.set(bytes, i * info.chunkBytes);
@@ -86,8 +86,50 @@ async function fetchPdf(studentIts, evIts, info, token, onProgress) {
   }
   await Promise.all([worker(), worker(), worker()]);
   if (failed) throw failed;
-  if (token === myOpen) cachePut(key, out.buffer.slice(0));
+  if (token === myOpen && !word) cachePut(key, out.buffer.slice(0));
   return out;
+}
+/* ---------------- downloading the PDF or the Word copy ---------------- */
+function fmtSize(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+function saveBytes(bytes, name, type) {
+  var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: type })); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+var dlBusy = false;
+async function downloadFile(kind, from) {
+  if (!OPEN || dlBusy) return;
+  var info = kind === 'word' ? OPEN.r.word : OPEN.r.pdf; if (!info) return;
+  var btn = from || $('#rget'), keep = btn.innerHTML, token = OPEN.token;
+  dlBusy = true; btn.disabled = true;
+  try {
+    var bytes = await fetchPdf(OPEN.its, OPEN.ev, info, token, function (d, t) { btn.textContent = '⬇ ' + Math.round(d * 100 / t) + '%'; }, kind);
+    if (token !== myOpen) return;
+    saveBytes(bytes, info.name, kind === 'word' ? (/\.doc$/i.test(info.name) ? 'application/msword' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') : 'application/pdf');
+    MQ.toast('Downloaded: ' + info.name);
+  } catch (e) { MQ.toast((e && e.message) || 'The download did not finish. Try again.', 'bad'); }
+  finally { dlBusy = false; btn.disabled = false; btn.innerHTML = keep; }
+}
+/** The bar at the top of the marks page: Read PDF (when the PDF is not on screen) and a Download button for each file Drive holds. */
+function fillMaq() {
+  var el = $('#maqbar'); if (!el || !OPEN) return;
+  var r = OPEN.r, h = '';
+  if (!r.pdf && !r.word) {
+    el.innerHTML = '<p class="maq-none"><b>لا يوجد ملف للمقالة بعد</b> <span class="en">No file for this maqala in the Drive folder yet. You can still enter marks.</span></p>';
+    el.hidden = false; return;
+  }
+  h = '<p class="maq-t">المقالة <span class="en">The maqala</span></p><div class="maq-b">';
+  if (layout === 'form' && r.pdf) h += '<button type="button" class="btn gold" data-maq="read"><span aria-hidden="true">📖</span> قراءة المقالة <span class="en">Read PDF</span></button>';
+  if (r.pdf) h += '<button type="button" class="btn ghost" data-dl="pdf"><span aria-hidden="true">⬇</span> PDF <span class="en">' + fmtSize(r.pdf.size) + '</span></button>';
+  if (r.word) h += '<button type="button" class="btn ghost" data-dl="word"><span aria-hidden="true">⬇</span> Word <span class="en">' + fmtSize(r.word.size) + '</span></button>';
+  el.innerHTML = h + '</div>'; el.hidden = false;
+}
+function askDownload() {
+  if (!OPEN) return;
+  var r = OPEN.r;
+  if (r.pdf && r.word) {
+    var b = MQ.modal('<h3 class="h3">تنزيل المقالة <span class="en">Download the maqala</span></h3><div class="dlmenu"><button type="button" class="btn gold" data-dl="pdf" autofocus>⬇ PDF <span class="en">' + fmtSize(r.pdf.size) + '</span></button><button type="button" class="btn gold" data-dl="word">⬇ Word <span class="en">' + fmtSize(r.word.size) + '</span></button></div><div class="mact"><button type="button" class="btn ghost" data-close-modal>Close</button></div>');
+    b.addEventListener('click', function h(e) { var x = e.target.closest('button[data-dl]'); if (!x) return; b.removeEventListener('click', h); MQ.closeModal(); downloadFile(x.getAttribute('data-dl')); });
+  } else downloadFile(r.pdf ? 'pdf' : 'word');
 }
 
 /* ---------------- drawing pages ---------------- */
@@ -358,10 +400,11 @@ function setLayout(l, remember) {
   var t = MQ.form.currentTab();
   if (l === 'pdf' && t === 'rubric') t = 'score';
   MQ.form.setTab(t);
-  $('#rlayout').textContent = l === 'pdf' ? 'Form only' : 'Show PDF';
+  $('#rlayout').textContent = l === 'pdf' ? 'Marks only' : 'Read PDF';
   $('#rlayout').title = l === 'pdf' ? 'Hide the PDF and show the form full width (useful on a phone)' : 'Show the PDF full screen with the hover panels';
   MQ.form.renderMics();
   if (l === 'pdf') startPdf();
+  fillMaq();
   if (P && P.doc && l === 'pdf') setTimeout(relayout, 50);
 }
 /** Starts the PDF download once. Marks entry only does not call this until the person asks for the PDF. */
@@ -390,6 +433,8 @@ function fillBar(r) {
   obo.hidden = !!mine;
   $('#rchip').classList.toggle('obo', !mine); $('#cobo').textContent = mine ? '' : 'for ' + (F.evaluator.name || F.evaluator.its);
   if (!mine) obo.textContent = 'You are editing on behalf of ' + (F.evaluator.name || F.evaluator.its) + ' (administrator access).';
+  $('#rget').hidden = !(r.pdf || r.word);
+  fillMaq();
   tick();
 }
 
@@ -400,7 +445,7 @@ var api = MQ.reader = {
     if (api.mounted) return; api.mounted = true;
     MQ.form.mount({
       openComments: function (sec) {
-        MQ.form.setTab('comments');
+        MQ.form.setTab('score');
         if (layout === 'pdf') { setPanel('L', true); engage('L'); }
         setTimeout(function () { MQ.form.focusComment(sec); }, layout === 'pdf' ? 260 : 50);
       },
@@ -415,6 +460,12 @@ var api = MQ.reader = {
     $('#pgno').addEventListener('change', function () { goTo(+this.value); });
     $('#pgno').addEventListener('keydown', function (e) { if (e.key === 'Enter') { goTo(+this.value); this.blur(); } });
     $('#rback').addEventListener('click', function () { api.back(); });
+    $('#rget').addEventListener('click', askDownload);
+    $('#maqbar').addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.getAttribute('data-maq') === 'read') setLayout('pdf', true);
+      else if (b.getAttribute('data-dl')) downloadFile(b.getAttribute('data-dl'), b);
+    });
   },
   back: function () {
     var h = MQ.prevHash && !/^#\/(eval|marks)\//.test(MQ.prevHash) ? MQ.prevHash : (MQ.session.user.isAdmin ? '#/admin' : '#/');
@@ -427,7 +478,7 @@ var api = MQ.reader = {
     $('#reader').classList.remove('showstate');
     P = null; closePdfDoc();
     $('#pdfpages').innerHTML = ''; $('#pdfctl').hidden = true; $('#rname').textContent = 'Loading…'; $('#rsub').textContent = ''; $('#rtk').textContent = '';
-    $('#obo').hidden = true; $('#lockbanner').hidden = true;
+    $('#obo').hidden = true; $('#lockbanner').hidden = true; $('#rget').hidden = true;
     pdfState('<div class="pst"><div class="spin" aria-hidden="true"></div><p class="en">Opening the evaluation…</p></div>');
     var r;
     try { r = await MQ.form.load(studentIts, evIts); }

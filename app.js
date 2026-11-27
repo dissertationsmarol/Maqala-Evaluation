@@ -1,4 +1,4 @@
-(window.MQ_BUILD = window.MQ_BUILD || {}).app = '2026-11-19d';
+(window.MQ_BUILD = window.MQ_BUILD || {}).app = '2026-11-27b';
 /* Start-up, routing, the evaluator's home page. */
 /* All site files must be from the same build. A half-updated GitHub folder (or a cached old file) would otherwise crash with a
    cryptic "is not a function" message, so say plainly which file is old. Uses only plain DOM calls on purpose. */
@@ -64,7 +64,7 @@ function drawHome() {
   if (pick && homeYear !== '*' && years.indexOf(homeYear) < 0) homeYear = '*';
   var a = pick && homeYear !== '*' ? r.assignments.filter(function (x) { return x.year === homeYear; }) : r.assignments;
   var done = a.filter(function (x) { return x.status === 'complete'; }).length;
-  var h = '<div class="hhead"><div><h2>تقييماتي</h2><p class="en">My evaluations</p></div>';
+  var h = '<div class="hhead"><div><h2>إدخال الدرجات</h2><p class="en">Marks entry · your evaluations</p></div>';
   if (r.deadline) {
     var tl = MQ.timeLeft(r.deadline.ms);
     h += '<div class="dlchip ' + (r.locked ? 'over' : tl.urgent ? 'urgent' : '') + '">' + (r.locked ? 'Locked · ' : 'Deadline ') + esc(r.deadline.text) + (r.locked ? '' : ' · ' + esc(tl.text)) + '</div>';
@@ -86,8 +86,8 @@ function drawHome() {
         '<div class="ameta"><span dir="ltr">' + x.marks + ' of 10 marked' + (x.marks ? ' · total <b>' + x.total + '</b>' : '') + '</span><span dir="ltr" class="' + (x.hasPdf ? 'ok' : 'bad') + '">' + (x.hasPdf ? 'PDF ready' : 'No PDF yet') + '</span></div>' +
         '<div class="pbar" aria-hidden="true"><i style="width:' + x.marks * 10 + '%"></i></div>' +
         (x.savedAt ? '<p class="en saved">Saved ' + esc(x.savedAt) + '</p>' : '') +
-        '<div class="aacts"><a class="btn gold go-pdf" href="#/eval/' + esc(x.its) + '" aria-label="Read the PDF and mark: ' + nm + '"><span class="bl"><span aria-hidden="true">📄</span> قراءة المقالة</span><span class="en">Read PDF</span></a>' +
-        '<a class="btn ghost go-marks" href="#/marks/' + esc(x.its) + '" aria-label="Marks entry only, without the PDF: ' + nm + '"><span class="bl"><span aria-hidden="true">✎</span> إدخال الدرجات</span><span class="en">Marks entry only</span></a></div></div>';
+        '<div class="aacts"><a class="btn gold go-marks" href="#/marks/' + esc(x.its) + '" aria-label="Enter marks: ' + nm + '"><span class="bl"><span aria-hidden="true">✎</span> إدخال الدرجات</span><span class="en">Marks entry</span></a>' +
+        '<a class="btn ghost go-pdf" href="#/eval/' + esc(x.its) + '" aria-label="Read the PDF beside the marks: ' + nm + '"><span class="bl"><span aria-hidden="true">📖</span> قراءة المقالة</span><span class="en">Read PDF</span></a></div></div>';
     });
     h += '</div>';
   }

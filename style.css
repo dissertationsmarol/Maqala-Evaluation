@@ -538,3 +538,70 @@ input[type=checkbox],input[type=radio]{width:auto}
 .gs-act{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .gs-act .btn{min-height:42px;font-size:15px;height:auto;padding:6px 12px;text-align:center}
 @media (prefers-reduced-motion:reduce){.panel,#pdfarea,.rbar,.spin,.crit.flash{transition:none;animation:none}}
+
+/* ---------- colour-coded sections (the three parts of the rubric) ----------
+   Methodology = blue, Content = plum, Language & formalities = teal. They are kept apart from the five grade colours
+   (green, blue, amber, orange, red) on purpose, which only appear on the small grade chips. */
+.s-m{--sc:#2f46b8;--sb:#16226e} .s-c{--sc:#9b2d83;--sb:#5b1a52} .s-f{--sc:#0b7a75;--sb:#08504b}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .s-m{--sc:#4a62d8} :root:not([data-theme=light]) .s-c{--sc:#b0409a} :root:not([data-theme=light]) .s-f{--sc:#0d8a84}}
+:root[data-theme=dark] .s-m{--sc:#4a62d8} :root[data-theme=dark] .s-c{--sc:#b0409a} :root[data-theme=dark] .s-f{--sc:#0d8a84}
+.sec-h.s-m,.sec-h.s-c,.sec-h.s-f{align-items:center;background:var(--sb);color:#fff;border:0;border-radius:14px;padding:12px 16px;margin:30px 0 12px;box-shadow:0 2px 0 rgba(0,0,0,.12)}
+.sec-h.s-m h2,.sec-h.s-c h2,.sec-h.s-f h2,.sec-h.s-m .en,.sec-h.s-c .en,.sec-h.s-f .en{color:#fff}
+.sec-h.s-m .sec-sub,.sec-h.s-c .sec-sub,.sec-h.s-f .sec-sub{color:rgba(255,255,255,.88)}
+.sec-h.s-m .sec-sub b,.sec-h.s-c .sec-sub b,.sec-h.s-f .sec-sub b{color:#fff;background:rgba(0,0,0,.22);border-radius:10px;padding:2px 10px}
+.crit.s-m,.crit.s-c,.crit.s-f,.rb.s-m,.rb.s-c,.rb.s-f{border-inline-start:6px solid var(--sc)}
+.seccm.s-m,.seccm.s-c,.seccm.s-f{border-inline-start:6px solid var(--sc)}
+.seccm.s-m>label,.seccm.s-c>label,.seccm.s-f>label{color:var(--sc)}
+.rt .srow.s-m th,.rt .srow.s-c th,.rt .srow.s-f th,.rt .srow.s-m td,.rt .srow.s-c td,.rt .srow.s-f td{background:var(--sb);color:#fff}
+.rt .srow.s-m .en,.rt .srow.s-c .en,.rt .srow.s-f .en,.rt .srow.s-m small,.rt .srow.s-c small,.rt .srow.s-f small{color:rgba(255,255,255,.85)}
+/* the comment box under each section on the marking page stays open: it is a full-size box, not a link to another tab */
+.inlinecm{margin-top:14px;padding:14px 14px 12px}
+.inlinecm .cm textarea{min-height:150px}
+.inlinecm .gocm{margin-top:10px;min-height:44px;font-size:16px}
+/* "Optional" beside Sub-criteria */
+.opt{font-size:13px;font-weight:700;line-height:1;padding:4px 9px;border-radius:999px;border:1.5px solid var(--muted);color:var(--muted);background:transparent;white-space:nowrap}
+.fold>summary .opt{margin-inline-start:2px}
+/* download button in the reader toolbar */
+.dlmenu{display:flex;flex-direction:column;gap:10px;margin:8px 0}
+.dlmenu .btn{justify-content:flex-start;min-height:54px;width:100%}
+@media (max-width:640px){.formonly #rget,.formonly #rlayout,.formonly #rback{flex:0 0 auto}#rget .dlt{display:none}#rget{padding:0 12px}}
+/* Assign: evaluator name search */
+.tsearch{display:flex;gap:8px;align-items:center;margin:2px 0 8px;flex-wrap:wrap}
+.tsearch input{flex:1 1 220px;max-width:460px;min-height:44px}
+.tsearch .note{margin:0}
+.warnbar{border-inline-start:6px solid var(--l5)}
+
+#rget{white-space:nowrap;flex:0 0 auto}
+
+/* ---------- one continuous page: dark bold part headers, coloured criterion headers, sub-criteria beside / below ---------- */
+.sec-h.s-m,.sec-h.s-c,.sec-h.s-f{padding:16px 20px;margin:36px 0 14px;border-radius:14px}
+.sec-h.s-m h2,.sec-h.s-c h2,.sec-h.s-f h2{font-size:32px;font-weight:800;letter-spacing:.2px}
+.sec-h.s-m .en,.sec-h.s-c .en,.sec-h.s-f .en{font-weight:700;opacity:.92}
+.crit{padding:0 14px 12px;overflow:hidden;container:crit / inline-size}
+.crit-h{margin:0 -14px;padding:13px 14px;background:color-mix(in srgb,var(--sc) 18%,var(--card));border-bottom:3px solid var(--sc);align-items:center}
+.crit-h .num{background:var(--sb);color:#fff;border-color:var(--sb);width:38px;height:38px}
+.crit-h h3{font-weight:800}
+.cbody{padding-top:2px}
+.csubs{margin-top:6px}
+.csubs>.fold{margin-top:6px}
+.fold.subs>summary{background:color-mix(in srgb,var(--sc) 10%,var(--card));border-radius:10px;padding:0 12px;border:1px solid color-mix(in srgb,var(--sc) 30%,var(--line))}
+.fold.subs>summary .opt{border-color:var(--sc);color:var(--sc)}
+@container crit (min-width:860px){
+  .cbody{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:22px;align-items:start}
+  .csubs{margin-top:14px;border-inline-start:2px dashed color-mix(in srgb,var(--sc) 45%,var(--line));padding-inline-start:18px}
+  .csubs>.fold{margin-top:0;border-top:0;padding-top:0}
+  .csubs>.fold>summary{pointer-events:none;cursor:default}
+  .csubs>.fold>summary::after{display:none}
+}
+.formonly .panelL{max-width:1180px}
+/* the maqala bar (Read PDF and downloads) */
+.maqbar{margin-top:0;margin-bottom:12px;border:2px solid var(--gold);display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px}
+.maq-t{font-weight:800;font-size:19px;display:flex;gap:8px;align-items:baseline;margin:0}
+.maq-b{display:flex;gap:10px;flex-wrap:wrap;margin-inline-start:auto}
+.maq-b .btn{min-height:48px;flex-direction:row;gap:8px;white-space:nowrap}
+.maq-b .btn .en{font-size:14px;opacity:.85}
+.maq-none{margin:0;color:var(--muted)}
+/* the comment helper under each box */
+.gswrap{margin-top:10px}
+.gswrap>summary{font-size:16px;min-height:42px}
+@media (max-width:640px){.maqbar{padding:10px 12px}.maq-b{margin-inline-start:0;width:100%}.maq-b .btn{flex:1 1 130px}.sec-h.s-m h2,.sec-h.s-c h2,.sec-h.s-f h2{font-size:27px}}
