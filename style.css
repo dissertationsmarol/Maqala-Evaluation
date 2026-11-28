@@ -537,6 +537,14 @@ input[type=checkbox],input[type=radio]{width:auto}
 /* the comment box under each section on the marking page stays open: it is a full-size box, not a link to another tab */
 .inlinecm{margin-top:14px;padding:14px 14px 12px}
 .inlinecm .cm textarea{min-height:150px}
+/* every comment box is compulsory */
+.req{display:inline-block;margin-inline-start:8px;padding:1px 9px;border-radius:999px;background:#fbe9e7;color:#a4161a;font-size:13px;font-weight:700;vertical-align:middle;white-space:nowrap}
+.req .en{font-size:13px}
+.cstat{margin:6px 2px 0;font-size:16px;font-weight:600}
+.cstat.need{color:#a4161a}
+.cstat.ok{color:#1b6e3c}
+.cm textarea.need{border-color:#a4161a;box-shadow:0 0 0 2px rgba(164,22,26,.18)}
+.missing.bad{color:#a4161a;font-weight:600}
 .inlinecm .gocm{margin-top:10px;min-height:44px;font-size:16px}
 /* "Optional" beside Sub-criteria */
 .opt{font-size:13px;font-weight:700;line-height:1;padding:4px 9px;border-radius:999px;border:1.5px solid var(--muted);color:var(--muted);background:transparent;white-space:nowrap}

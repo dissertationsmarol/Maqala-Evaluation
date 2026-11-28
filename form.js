@@ -1,4 +1,4 @@
-(window.MQ_BUILD = window.MQ_BUILD || {}).form = '2026-11-28a';
+(window.MQ_BUILD = window.MQ_BUILD || {}).form = '2026-11-28b';
 /* The evaluation form: criteria cards, rubric, result, comments, autosave to the spreadsheet. */
 (function () {
 'use strict';
@@ -11,6 +11,36 @@ function mk(d, id) { var v = d.marks && d.marks[id]; return (v === null || v ===
 function total(d) { return CRIT.reduce(function (a, c) { var m = mk(d, c.id); return a + (m == null ? 0 : m); }, 0); }
 function secTotal(d, sid) { return CRIT.filter(function (c) { return c.sec === sid; }).reduce(function (a, c) { var m = mk(d, c.id); return a + (m == null ? 0 : m); }, 0); }
 function markedCount(d) { return CRIT.filter(function (c) { return mk(d, c.id) != null; }).length; }
+/* ================= every comment is compulsory and must be real (the same rule runs on the server) ================= */
+var COMMENT_SPLIT = /[\s\u0000-/:-@[-`{-¿×÷ -⁯←-⯿　-〿،؛؟٫٬۔]+/;
+function commentWords(t) {
+  return String(t == null ? '' : t).split(COMMENT_SPLIT)
+    .map(function (w) { return w.replace(/[ـً-ٰٟ]/g, ''); })
+    .filter(function (w) { return w.length >= 2 && !/^[0-9٠-٩۰-۹]+$/.test(w) && !/(.)\1{3,}/.test(w); });
+}
+/** '' = good; 'empty', 'short' (too few words) or 'junk' (one word again and again) */
+function commentProblem(t, min) {
+  if (!String(t == null ? '' : t).replace(/\s+/g, '')) return 'empty';
+  var words = commentWords(t), seen = {};
+  words.forEach(function (w) { seen[w.toLowerCase()] = 1; });
+  if (words.length < min) return 'short';
+  if (Object.keys(seen).length < Math.min(3, min)) return 'junk';
+  return '';
+}
+var CMT = [
+  { key: 'm', id: 'sc-m', label: 'Methodology' }, { key: 'c', id: 'sc-c', label: 'Content' },
+  { key: 'f', id: 'sc-f', label: 'Language & formalities' }, { key: 'g', id: 'f-comment', label: 'Final comprehensive comment' }
+];
+/** The comments that are not good enough yet: [{ key, id, label, why, n (words so far) }] */
+function commentIssues(d, min) {
+  var out = [], seen = [];
+  CMT.forEach(function (c) {
+    var t = c.key === 'g' ? (d.comment || '') : secComment(d, c.key), why = commentProblem(t, min);
+    if (!why && c.key !== 'g') { var n = commentWords(t).join(' ').toLowerCase(); if (seen.indexOf(n) > -1) why = 'same'; else seen.push(n); }
+    if (why) out.push({ key: c.key, id: c.id, label: c.label, why: why, n: commentWords(t).length });
+  });
+  return out;
+}
 function secComment(d, sid) { return typeof d.sec[sid] === 'string' ? d.sec[sid] : ''; }
 function collatedText(d) {
   var parts = [];
@@ -62,7 +92,7 @@ function applyFlat(d, f) {
 }
 
 /* ================= criteria cards (from the first version of the form) ================= */
-var CMHTML = '<div class="cm"><textarea id="__ID__" __ATTR__ dir="auto" rows="4"></textarea><div class="mics" hidden><button type="button" class="mic" data-mic="__ID__"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Dictate</span></button><button type="button" class="lang" data-lang aria-label="Dictation language">AR</button></div></div><p class="partial" id="pt-__ID__" dir="auto" aria-live="polite"></p>';
+var CMHTML = '<div class="cm"><textarea id="__ID__" __ATTR__ dir="auto" rows="4" aria-required="true" aria-describedby="cs-__ID__"></textarea><div class="mics" hidden><button type="button" class="mic" data-mic="__ID__"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Dictate</span></button><button type="button" class="lang" data-lang aria-label="Dictation language">AR</button></div></div><p class="partial" id="pt-__ID__" dir="auto" aria-live="polite"></p><p class="cstat" id="cs-__ID__" dir="auto" role="status"></p>';
 
 function levelBlock(c, L) {
   var r = SCALES[c.max][L.n - 1];
@@ -141,14 +171,14 @@ function buildScore() {
   SECTIONS.forEach(function (s) {
     h += '<div class="sec-h s-' + s.id + '"><div><h2>' + s.ar + '</h2><p class="en">' + s.en + '</p></div><div class="sec-sub"><b id="st-' + s.id + '">0</b>/' + SECMAX[s.id] + '</div></div>';
     CRIT.filter(function (c) { return c.sec === s.id; }).forEach(function (c) { h += cardHTML(c); });
-    h += '<div class="card seccm inlinecm s-' + s.id + '"><label for="sc-' + s.id + '">تعليقات ' + s.ar + '<span class="en">Your comments on ' + s.en + '</span></label>' +
+    h += '<div class="card seccm inlinecm s-' + s.id + '"><label for="sc-' + s.id + '">تعليقات ' + s.ar + '<span class="en">Your comments on ' + s.en + '</span> <b class="req">مطلوب <span class="en">Required</span></b></label>' +
       CMHTML.replace(/__ID__/g, 'sc-' + s.id).replace('__ATTR__', 'data-sec="' + s.id + '"').replace('rows="4"', 'rows="6"') + '</div>';
   });
   $('#fv-score').innerHTML = h;
 }
 function buildComments() {
   var h = '<div class="card"><h3 class="h3">كل التعليقات في مكان واحد</h3><p class="en">All your section comments, exactly as written, so you can write your own summary below</p><div id="collated" class="collate empty" style="margin-top:10px"></div><button type="button" class="btn ghost wide" id="btn-insert">أضفها إلى تعليقي العام <span class="en">Add them to the overall comment</span></button></div>';
-  h += '<div class="card seccm"><label for="f-comment">التعليق الشامل النهائي<span class="en">Final comprehensive comment</span></label>' + CMHTML.replace(/__ID__/g, 'f-comment').replace('__ATTR__', '').replace('rows="4"', 'rows="6"') + '</div>';
+  h += '<div class="card seccm"><label for="f-comment">التعليق الشامل النهائي<span class="en">Final comprehensive comment</span> <b class="req">مطلوب <span class="en">Required</span></b></label>' + CMHTML.replace(/__ID__/g, 'f-comment').replace('__ATTR__', '').replace('rows="4"', 'rows="6"') + '</div>';
   $('#fv-comments').innerHTML = h;
 }
 function renderRubric() {
@@ -180,7 +210,7 @@ function buildResult() {
     '<div class="card natija"><div class="res-head"><div><h2 id="r-name" dir="auto"></h2><p id="r-tk" class="tkrow" hidden></p><p id="r-topic" dir="auto" class="rtopic"></p><p class="en" id="r-meta"></p></div>' +
     '<div class="bigtot"><b id="r-total">0</b><small>/100</small></div></div>' +
     '<h3 class="h3" style="margin-top:12px">النتيجة <span class="en">Result · check your marks, then write the final comment below</span></h3>' +
-    '<table class="rt" style="margin-top:6px"><tbody id="r-body"></tbody></table><p class="missing" id="r-missing"></p></div>';
+    '<table class="rt" style="margin-top:6px"><tbody id="r-body"></tbody></table><p class="missing" id="r-missing"></p><p class="missing" id="r-cmissing" dir="auto"></p></div>';
   $('#fv-final').innerHTML =
     '<div class="card chkbox" id="chk-card"><h3 class="h3">رفع النسخة المصحَّحة <span class="en">Upload your checked copy · optional</span></h3>' +
     '<p class="hint" dir="auto">If you marked up the maqala (a PDF with your notes, or a Word file with your corrections), upload it here. It is saved in the shared Drive folder “Checked files”, named with your ITS, the student’s TRNO and the time. PDF or Word, up to 15 MB. You can upload more than once.</p>' +
@@ -192,7 +222,7 @@ function buildResult() {
     '<h4 class="chkh">ما رفعتَه <span class="en">Your uploads for this student</span></h4><ul id="chk-list" class="chklist"></ul></div>' +
     '<div class="card submitbox"><p id="r-status" class="statusline"></p>' +
     '<button type="button" class="btn gold wide" id="btn-submit">إرسال التقييم النهائي <span class="en">Submit final evaluation</span></button>' +
-    '<p class="hint">Everything is saved automatically as you work. Submitting tells the dissertations office that you have finished. You can still change marks until the deadline.</p>' +
+    '<p class="hint">Everything is saved automatically as you work. Submitting tells the dissertations office that you have finished. All 10 marks and all 4 comment boxes are required before you can submit. You can still change them until the deadline.</p>' +
     '<button type="button" class="btn ghost wide" id="btn-copy">نسخ الملخص <span class="en">Copy summary</span></button>' +
     '<textarea id="copybox" hidden rows="8" readonly></textarea></div>' +
     '<div class="card toolsbox"><h3 class="h3">تحديث أو إعادة البدء <span class="en">Refresh or start again</span></h3>' +
@@ -248,12 +278,31 @@ function renderResult() {
   h += '<tr class="trow"><th colspan="2">المجموع <span class="en">Total</span></th><td class="rm">' + total(d) + '<small>/100</small></td></tr>';
   $('#r-body').innerHTML = h;
   $('#r-missing').textContent = miss.length ? 'Not marked yet: criteria ' + miss.join(', ') + '.' : 'All 10 criteria are marked.';
+  var ci = commentIssues(d, F.minWords), cm = $('#r-cmissing');
+  cm.textContent = ci.length ? 'Comments still needed (all 4 are required): ' + ci.map(function (x) { return x.label; }).join(', ') + '.' : 'All 4 comments are written.';
+  cm.classList.toggle('bad', !!ci.length);
+  renderCommentStatus(ci);
   var st = $('#r-status');
   if (F.status === 'complete') st.innerHTML = '<b class="ok">✓ Submitted</b>' + (F.submittedAt ? ' · ' + esc(F.submittedAt) : '') + (F.receipt && F.receipt.sent ? '<br><span class="ok">✓ Receipt e-mailed to the Idara office</span>' : F.receipt && F.receipt.reason === 'error' ? '<br><span class="bad">The receipt e-mail could not be sent. The office can send it again.</span>' : '');
-  else st.innerHTML = miss.length ? '<b>In progress</b> · ' + (10 - miss.length) + ' of 10 criteria marked' : '<b>Ready to submit</b> · all 10 criteria marked';
+  else st.innerHTML = (miss.length || ci.length) ? '<b>In progress</b> · ' + (10 - miss.length) + ' of 10 criteria marked · ' + (4 - ci.length) + ' of 4 comments written' : '<b>Ready to submit</b> · all 10 criteria marked and all 4 comments written';
   $('#btn-submit').textContent = '';
   $('#btn-submit').innerHTML = (F.status === 'complete' ? 'تم الإرسال · أعد الإرسال بعد التعديل <span class="en">Submitted · resubmit after changes</span>' : 'إرسال التقييم النهائي <span class="en">Submit final evaluation</span>');
   $('#btn-submit').disabled = !!F.locked;
+}
+/** Under each comment box: what is still needed, or a tick. Red outline only after Submit was tried. */
+function renderCommentStatus(ci) {
+  var by = {}; (ci || commentIssues(F.D, F.minWords)).forEach(function (x) { by[x.key] = x; });
+  CMT.forEach(function (c) {
+    var ta = document.getElementById(c.id), p = document.getElementById('cs-' + c.id); if (!ta || !p) return;
+    var x = by[c.key], left = x ? Math.max(1, F.minWords - x.n) : 0, t, cls;
+    if (!x) { t = '✓ Comment written'; cls = 'ok'; }
+    else if (x.why === 'same') { t = 'Required. This is the same as another comment: write this part in your own words.'; cls = 'need'; }
+    else if (x.why === 'junk') { t = 'Required. Write a real comment: repeating one word does not count.'; cls = 'need'; }
+    else if (x.why === 'short' && x.n > 0) { t = 'Required. ' + x.n + ' of ' + F.minWords + ' words so far: add at least ' + left + ' more.'; cls = 'need'; }
+    else { t = 'Required. Write at least ' + F.minWords + ' words.'; cls = 'need'; }
+    p.textContent = t; p.className = 'cstat ' + cls;
+    ta.classList.toggle('need', !!(x && F.tried)); ta.setAttribute('aria-invalid', x && F.tried ? 'true' : 'false');
+  });
 }
 /** Ten numbered dots in the header: the grade colour once a criterion is marked, a tap jumps to that criterion. */
 function buildDots() {
@@ -385,6 +434,7 @@ async function refresh(force) {
     MQ.skew = r.serverNow - Date.now();
     f.deadline = r.deadline; f.locked = !!r.locked && !MQ.session.user.isAdmin; f.lockReason = r.lockReason || '';
     if (r.checked && !f.uploading) { f.checked = r.checked; renderChecked(); }
+    if (r.rules && r.rules.commentMinWords) f.minWords = r.rules.commentMinWords;
     if (!force && (f.rev !== rev || f.inflight || Object.keys(f.pending).length)) { applyLock(); return; }
     if (force || r.savedAt !== f.savedAt || r.status !== f.status) {
       f.D = normData(r.data); applyFlat(f.D, f.pending);
@@ -601,7 +651,17 @@ function onInput(e) {
 }
 async function submit() {
   var miss = CRIT.filter(function (c) { return mk(F.D, c.id) == null; }).map(function (c) { return c.n; });
-  if (miss.length) { MQ.toast('Mark every criterion first. Still missing: ' + miss.join(', '), 'bad'); api.setTab('score'); return; }
+  var ci = commentIssues(F.D, F.minWords);
+  if (miss.length || ci.length) {
+    F.tried = true; renderCommentStatus(ci);
+    var say = [];
+    if (miss.length) say.push('Mark every criterion. Still missing: ' + miss.join(', ') + '.');
+    if (ci.length) say.push('Every comment is required, at least ' + F.minWords + ' real words each. Still needed: ' + ci.map(function (x) { return x.label; }).join(', ') + '.');
+    MQ.toast(say.join(' '), 'bad');
+    if (miss.length) api.setTab('score');
+    else { var ta = document.getElementById(ci[0].id); if (ta) { ta.scrollIntoView({ behavior: 'auto', block: 'center' }); ta.focus({ preventScroll: true }); } }
+    return;
+  }
   var ok = await MQ.confirm('Submit your final evaluation for ' + (F.student.name || F.student.its) + '? You can still change it until the deadline.', 'Submit', false);
   if (!ok) return;
   try {
@@ -646,7 +706,7 @@ var api = MQ.form = {
     F = {
       student: r.student, evaluator: r.evaluator, D: normData(r.data), status: r.status, savedAt: r.savedAt, submittedAt: '',
       deadline: r.deadline, locked: !!r.locked && !MQ.session.user.isAdmin, lockReason: r.lockReason || '', pending: {}, inflight: false, lastErr: null, timer: null, retry: 0,
-      chain: Promise.resolve(), rev: 0, refreshing: false, checked: r.checked || [], uploading: false
+      chain: Promise.resolve(), rev: 0, refreshing: false, checked: r.checked || [], uploading: false, minWords: (r.rules && r.rules.commentMinWords) || 5, tried: false
     };
     preview = {}; resetUploadUi();
     // changes typed on this device that never reached the server (closed tab, lost connection)

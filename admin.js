@@ -1,4 +1,4 @@
-(window.MQ_BUILD = window.MQ_BUILD || {}).admin = '2026-11-28a';
+(window.MQ_BUILD = window.MQ_BUILD || {}).admin = '2026-11-28b';
 /* Dissertations office dashboard: progress, analysis, years, evaluator assignment, files and checks, settings. */
 (function () {
 'use strict';
@@ -427,6 +427,7 @@ function renderSettings() {
     '<h3 class="h3 sp">Reminder email</h3><p class="note">Reminders use the Jamea Saifiyah email layout. For the campus picture at the top, upload it to the same GitHub repository (as <i>email-banner.png</i>, 1300 × 400 px) and paste its web address here. Leave it blank for a plain navy banner. Save first, then send yourself a test.</p><input type="url" id="s-banner" dir="ltr" value="' + esc(s.emailBannerUrl || '') + '" placeholder="https://yourname.github.io/your-repo/email-banner.png"><div class="acts" style="margin-top:10px"><button type="button" class="btn ghost" id="s-test">Send me a test email</button></div>' +
     '<h3 class="h3 sp">Older single Drive folder</h3><p class="note">Only needed if all your PDFs are in one folder. For one folder per year use the <a href="#/admin/years">Years</a> page. Paste the folder ID (the last part of its address) or the whole address.</p><input type="text" id="s-folder" dir="ltr" value="' + esc(s.driveFolder || '') + '" placeholder="1AbCdEfGh…">' +
     '<h3 class="h3 sp">Disagreement limit</h3><p class="note">Flag a student when two evaluators’ totals differ by at least this many marks.</p><input type="number" id="s-th" min="1" max="100" value="' + esc(s.threshold) + '" style="max-width:120px">' +
+    (s.commentMinWords === undefined ? '' : '<h3 class="h3 sp">Comments: least number of words</h3><p class="note">Every comment box (the three sections and the final comprehensive comment) must be filled before an evaluator can submit. Each needs at least this many real words. Numbers, single letters and one word repeated do not count.</p><input type="number" id="s-cmw" min="1" max="50" value="' + esc(s.commentMinWords) + '" style="max-width:120px">') +
     '<div class="actbar"><button type="submit" class="btn gold">Save settings</button></div></form>';
   $('#adm-body').innerHTML = h;
   $('#s-dl-clear').onclick = function () { $('#s-dl').value = ''; };
@@ -445,6 +446,7 @@ function renderSettings() {
   $('#setform').onsubmit = async function (e) {
     e.preventDefault();
     var body = { adminEmails: $('#s-admins').value, portalUrl: $('#s-portal').value.trim(), mailFrom: $('#s-mailfrom').value.trim(), idaraEmail: $('#s-idara').value.trim(), emailBannerUrl: $('#s-banner').value.trim(), driveFolder: $('#s-folder').value.trim(), threshold: $('#s-th').value };
+    if ($('#s-cmw')) body.commentMinWords = $('#s-cmw').value;
     body.ownerIsAdmin = $('#s-ownadm').checked;
     if (s.ownerIsAdmin && !body.ownerIsAdmin && MQ.session.user.email === s.owner) {
       if (!(await MQ.confirm(s.owner + ' will stop being an administrator once you save (unless it is listed above or has role = admin). It will then only see My evaluations. Continue?', 'Continue', true))) return;

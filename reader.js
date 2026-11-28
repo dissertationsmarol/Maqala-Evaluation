@@ -1,4 +1,4 @@
-(window.MQ_BUILD = window.MQ_BUILD || {}).reader = '2026-11-28a';
+(window.MQ_BUILD = window.MQ_BUILD || {}).reader = '2026-11-28b';
 /* The reader: the thesis fills the window. The rubric slides in from the right (temporary), the marks and comments from the left. */
 (function () {
 'use strict';
