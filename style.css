@@ -590,3 +590,18 @@ input[type=checkbox],input[type=radio]{width:auto}
 .toolrow .btn{flex:1 1 200px;min-height:50px;flex-direction:row;gap:8px}
 .toolrow .btn .en{font-size:14px;opacity:.9}
 .maq-b .btn[data-maq=refresh]{flex:0 0 auto}
+/* the evaluator's checked copy */
+.chkbox{margin-top:12px}
+.chkrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0 10px}
+.chkpick{cursor:pointer;min-height:50px;flex-direction:row;gap:8px}
+.chkpick.disabled{opacity:.5;cursor:not-allowed}
+#chk-file:focus-visible ~ .chkname{outline:2px solid var(--ink);outline-offset:2px}
+.chkname{flex:1 1 180px;min-width:0;overflow-wrap:anywhere;color:var(--muted);font-size:16px}
+.chkmsg{margin:8px 2px 0;font-size:16px;color:var(--muted);overflow-wrap:anywhere}
+.chkmsg.bad{color:#a4161a;font-weight:700}
+.chkh{margin:14px 0 4px;font-size:18px}
+.chklist{list-style:none;margin:0;padding:0}
+.chklist li{display:flex;gap:6px 12px;flex-wrap:wrap;justify-content:space-between;padding:8px 2px;border-top:1px solid var(--line)}
+.chklist .fn{overflow-wrap:break-word;font-weight:600;font-size:15px}
+.chklist .en{direction:ltr}
+.chklist .none{border-top:0;color:var(--muted)}

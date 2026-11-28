@@ -1,4 +1,4 @@
-(window.MQ_BUILD = window.MQ_BUILD || {}).form = '2026-11-27c';
+(window.MQ_BUILD = window.MQ_BUILD || {}).form = '2026-11-28a';
 /* The evaluation form: criteria cards, rubric, result, comments, autosave to the spreadsheet. */
 (function () {
 'use strict';
@@ -182,6 +182,14 @@ function buildResult() {
     '<h3 class="h3" style="margin-top:12px">النتيجة <span class="en">Result · check your marks, then write the final comment below</span></h3>' +
     '<table class="rt" style="margin-top:6px"><tbody id="r-body"></tbody></table><p class="missing" id="r-missing"></p></div>';
   $('#fv-final').innerHTML =
+    '<div class="card chkbox" id="chk-card"><h3 class="h3">رفع النسخة المصحَّحة <span class="en">Upload your checked copy · optional</span></h3>' +
+    '<p class="hint" dir="auto">If you marked up the maqala (a PDF with your notes, or a Word file with your corrections), upload it here. It is saved in the shared Drive folder “Checked files”, named with your ITS, the student’s TRNO and the time. PDF or Word, up to 15 MB. You can upload more than once.</p>' +
+    '<div class="chkrow"><label class="btn ghost chkpick" for="chk-file"><span aria-hidden="true">📎</span> اختيار الملف <span class="en">Choose file</span></label>' +
+    '<input type="file" id="chk-file" class="vh" accept=".pdf,.docx,.doc,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document">' +
+    '<span id="chk-name" class="chkname en" dir="auto">No file chosen</span></div>' +
+    '<button type="button" class="btn gold wide" id="btn-upload" disabled><span aria-hidden="true">⬆</span> رفع الملف <span class="en">Upload to Checked files</span></button>' +
+    '<p id="chk-msg" class="chkmsg" dir="auto" role="status" aria-live="polite"></p>' +
+    '<h4 class="chkh">ما رفعتَه <span class="en">Your uploads for this student</span></h4><ul id="chk-list" class="chklist"></ul></div>' +
     '<div class="card submitbox"><p id="r-status" class="statusline"></p>' +
     '<button type="button" class="btn gold wide" id="btn-submit">إرسال التقييم النهائي <span class="en">Submit final evaluation</span></button>' +
     '<p class="hint">Everything is saved automatically as you work. Submitting tells the dissertations office that you have finished. You can still change marks until the deadline.</p>' +
@@ -190,7 +198,7 @@ function buildResult() {
     '<div class="card toolsbox"><h3 class="h3">تحديث أو إعادة البدء <span class="en">Refresh or start again</span></h3>' +
     '<div class="toolrow"><button type="button" class="btn ghost" id="btn-refresh"><span aria-hidden="true">↻</span> تحديث <span class="en">Refresh entries</span></button>' +
     '<button type="button" class="btn danger" id="btn-reset"><span aria-hidden="true">⟲</span> إعادة ضبط الدرجات <span class="en">Reset all my marks</span></button></div>' +
-    '<p class="hint"><b>Refresh</b> loads what is saved in the sheet right now (for example if you also worked on another device). <b>Reset</b> clears every mark, sub-criterion, comment and the topic you entered for this student, so you can start again. It asks you first.</p></div>';
+    '<p class="hint"><b>Refresh</b> loads what is saved in the sheet right now (for example if you also worked on another device). <b>Reset</b> clears every mark, sub-criterion, comment and the topic you entered for this student, so you can start again. It asks you first. Files you uploaded to “Checked files” stay where they are.</p></div>';
 }
 
 /* ================= rendering ================= */
@@ -283,13 +291,14 @@ function applyLock() {
   $('#reader').classList.toggle('locked', !!F.locked);
   $$('#fv-score input, #fv-score textarea, #fv-score button[data-act=mark], #fv-score button[data-act=sub], #fv-score .mics button, #fv-comments textarea, #fv-comments .mics button, #btn-submit, #btn-reset').forEach(function (el) { el.disabled = !!F.locked; });
   $('#btn-insert').disabled = !!F.locked || !collatedHTML(F.D, false);
+  syncUpload();
   $('#lockbanner').hidden = !F.locked;
   $('#lockbanner').textContent = F.lockReason === 'closed' ? 'أُغلقت هذه السنة · This year has been closed. Marks are locked.' : 'انتهى الموعد · The deadline has passed. Marks are locked.';
 }
 function renderAll() {
   if (!F) return;
   renderHeader(); renderScore(F.D);
-  renderResult();
+  renderResult(); renderChecked();
   applyLock(); setSync();
 }
 
@@ -375,6 +384,7 @@ async function refresh(force) {
     if (F !== f) return;
     MQ.skew = r.serverNow - Date.now();
     f.deadline = r.deadline; f.locked = !!r.locked && !MQ.session.user.isAdmin; f.lockReason = r.lockReason || '';
+    if (r.checked && !f.uploading) { f.checked = r.checked; renderChecked(); }
     if (!force && (f.rev !== rev || f.inflight || Object.keys(f.pending).length)) { applyLock(); return; }
     if (force || r.savedAt !== f.savedAt || r.status !== f.status) {
       f.D = normData(r.data); applyFlat(f.D, f.pending);
@@ -423,6 +433,75 @@ async function resetAll() {
     if (e.code === 'locked') { f.locked = true; f.lockReason = /closed/.test(e.message || '') ? 'closed' : 'deadline'; if (F === f) applyLock(); }
     MQ.toast(e.message, 'bad');
   }
+}
+
+/* ================= the evaluator's checked copy goes to Drive ================= */
+var CHK_MAX = 15 * 1024 * 1024;
+function chkProblem(file) {
+  if (!file) return '';
+  if (!/\.(pdf|docx?)$/i.test(file.name)) return 'Only a PDF or a Word file (.pdf, .docx, .doc) can be uploaded.';
+  if (!file.size) return 'This file is empty.';
+  if (file.size > CHK_MAX) return 'This file is ' + (file.size / 1048576).toFixed(1) + ' MB. The most that can be uploaded is 15 MB. Save it again with a smaller size and try again.';
+  return '';
+}
+function chkSize(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+function chkMsg(text, bad) { var m = $('#chk-msg'); if (!m) return; m.textContent = text || ''; m.classList.toggle('bad', !!bad); }
+/** Enable the Upload button only when a valid file is chosen, nothing is being sent and the entry is not locked. */
+function syncUpload() {
+  var inp = $('#chk-file'), btn = $('#btn-upload'); if (!inp || !btn || !F) return;
+  var file = inp.files && inp.files[0], busy = !!F.uploading;
+  inp.disabled = !!F.locked || busy;
+  var pick = document.querySelector('label.chkpick'); if (pick) pick.classList.toggle('disabled', inp.disabled);
+  btn.disabled = !!F.locked || busy || !file || !!chkProblem(file);
+}
+function renderChecked() {
+  var ul = $('#chk-list'); if (!ul || !F) return;
+  var list = F.checked || [];
+  ul.innerHTML = list.length ? list.map(function (x) {
+    return '<li><span class="fn" dir="ltr">' + esc(x.name).replace(/_/g, '_<wbr>') + '</span><span class="en">' + esc(x.at) + ' · ' + chkSize((x.kb || 1) * 1024) + '</span></li>';
+  }).join('') : '<li class="none en">Nothing uploaded yet.</li>';
+}
+function readBase64(file) {
+  return new Promise(function (resolve, reject) {
+    var fr = new FileReader();
+    fr.onload = function () { var s = String(fr.result || ''), i = s.indexOf(','); resolve(i >= 0 ? s.slice(i + 1) : s); };
+    fr.onerror = function () { reject(new Error('This file could not be read. Choose it again.')); };
+    fr.readAsDataURL(file);
+  });
+}
+async function uploadChecked() {
+  var f = F; if (!f || f.uploading) return;
+  var inp = $('#chk-file'), file = inp && inp.files && inp.files[0]; if (!file) return;
+  var bad = chkProblem(file); if (bad) { chkMsg(bad, true); return; }
+  if (f.locked) { MQ.toast(f.lockReason === 'closed' ? 'This year has been closed. Nothing can be uploaded.' : 'The deadline has passed. Nothing can be uploaded.', 'bad'); return; }
+  f.uploading = true; syncUpload();
+  var btn = $('#btn-upload'), keep = btn.innerHTML; btn.innerHTML = '⬆ … <span class="en">Uploading, please keep this page open</span>';
+  chkMsg('Uploading ' + file.name + ' (' + chkSize(file.size) + ')…');
+  try {
+    var b64 = await readBase64(file);
+    var r = await MQ.api('uploadChecked', { studentIts: f.student.its, evaluatorIts: f.evaluator.its, fileName: file.name, data: b64 });
+    f.checked = r.checked || f.checked;
+    if (F === f) {
+      inp.value = ''; var nm = $('#chk-name'); if (nm) nm.textContent = 'No file chosen';
+      chkMsg('Uploaded. Saved in the folder “' + r.folder + '” as ' + r.file.name, false);
+      renderChecked();
+    }
+    MQ.toast('Checked copy uploaded.');
+  } catch (e) {
+    if (e.code === 'locked') { f.locked = true; f.lockReason = /closed/.test(e.message || '') ? 'closed' : 'deadline'; if (F === f) applyLock(); }
+    if (F === f) chkMsg(e.message || 'The upload failed.', true);
+    MQ.toast(e.message || 'The upload failed.', 'bad');
+  } finally {
+    f.uploading = false;
+    if (F === f) { var b2 = $('#btn-upload'); if (b2) b2.innerHTML = keep; syncUpload(); }
+  }
+}
+function resetUploadUi() { var i = $('#chk-file'); if (i) i.value = ''; var n = $('#chk-name'); if (n) n.textContent = 'No file chosen'; chkMsg(''); }
+function onChkPick() {
+  var inp = $('#chk-file'), file = inp.files && inp.files[0];
+  $('#chk-name').textContent = file ? file.name + ' · ' + chkSize(file.size) : 'No file chosen';
+  chkMsg(file ? chkProblem(file) : '', !!(file && chkProblem(file)));
+  syncUpload();
 }
 
 /* ================= dictation (the browser's own speech recognition) ================= */
@@ -504,6 +583,7 @@ function onClick(e) {
     });
     return;
   }
+  if (e.target.closest('#btn-upload')) { uploadChecked(); return; }
   if (e.target.closest('#btn-refresh')) { refreshNow(); return; }
   if (e.target.closest('#btn-reset')) { resetAll(); return; }
   if (e.target.closest('#btn-submit')) { submit(); }
@@ -546,6 +626,7 @@ var api = MQ.form = {
     var root = $('#reader');
     root.addEventListener('click', onClick);
     root.addEventListener('input', onInput);
+    root.addEventListener('change', function (e) { if (e.target && e.target.id === 'chk-file') onChkPick(); });
     window.addEventListener('beforeunload', function (e) { if (F && (F.inflight || Object.keys(F.pending).length)) { e.preventDefault(); e.returnValue = ''; } });
     function bg() { if (F && Object.keys(F.pending).length) flush({ keepalive: true }).catch(function () {}); }
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') bg(); else refresh(); });
@@ -565,9 +646,9 @@ var api = MQ.form = {
     F = {
       student: r.student, evaluator: r.evaluator, D: normData(r.data), status: r.status, savedAt: r.savedAt, submittedAt: '',
       deadline: r.deadline, locked: !!r.locked && !MQ.session.user.isAdmin, lockReason: r.lockReason || '', pending: {}, inflight: false, lastErr: null, timer: null, retry: 0,
-      chain: Promise.resolve(), rev: 0, refreshing: false
+      chain: Promise.resolve(), rev: 0, refreshing: false, checked: r.checked || [], uploading: false
     };
-    preview = {};
+    preview = {}; resetUploadUi();
     // changes typed on this device that never reached the server (closed tab, lost connection)
     var raw = MQ.lsGet(pkey());
     if (raw) {
@@ -596,6 +677,12 @@ var api = MQ.form = {
     return dictOn || !!(a && /^(TEXTAREA|INPUT)$/.test(a.tagName) && a.closest('.panel'));
   },
   /** 'rubric' or 'score'. 'score' is the whole entry page. 'comments' and 'result' are kept as names for the two lower parts of that same page: they scroll to them. */
+  /** The “Upload checked file” shortcut at the top of the page: bring the upload card into view. */
+  gotoUpload: function () {
+    var c = $('#chk-card'); if (!c) return;
+    c.scrollIntoView({ behavior: 'auto', block: 'center' });
+    var b = $('#chk-file'); if (b && !b.disabled) b.focus({ preventScroll: true });
+  },
   setTab: function (t) {
     var ent = t !== 'rubric';
     tab = ent ? 'score' : 'rubric';
